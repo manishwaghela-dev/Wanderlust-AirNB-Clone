@@ -1,0 +1,35 @@
+<% layout("/layouts/boilerplate") %> <!-- common code written in boilerplate for all ejs pages.-->
+    <div class="row">
+        <div class="col-8 offset-3 show-card mt-3">
+
+            <body>
+                <b> <%= listing.title %> </b> 
+                
+        </div>
+
+
+        <div class="card col-6 offset-3 mt-3">
+            <img src="<%= listing.image.url %>" class="card-img-top show-img" alt="listing_image">
+            <div class="card-body">
+                <p class="card-text">
+                   
+                  <%= listing.description %> <br>
+                  <li>&#8377; <%= listing.price.toLocaleString("en-IN") %></li> <br>
+                  <%= listing.location %> <br> 
+                  <%= listing.country %>  
+                </p>
+            </div>
+
+        </div>
+        <div class="show-btn mb-4">
+        <a href="/listings/<%= listing._id %>/edit" class=" btn btn-dark all-btn col-1 offset-3"> Edit</a>
+
+        <form method="POST" action="/listings/<%= listing._id %>?_method=DELETE">
+            <button class=" btn btn-dark offset-5">
+                Delete
+            </button>
+        </form>
+        </div>
+        </body>
+       
+    </div>

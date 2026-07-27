@@ -1,0 +1,75 @@
+<% layout("/layouts/boilerplate") %> <!--Add this line in every ejs page for navbar and footer-->
+
+    <body>
+        <div class="row">
+            <div class="col-8 offset-2"> <!-- form center me lane ke liye and form ko row & col me bithane ke liye-->
+                <br><br>
+                <h2>Create a New Listing</h2>
+
+                <form action="/listings" method="POST" class="needs-validation" novalidate>
+
+                    <div class="mb-3 ">
+                        <label for="title" class="form-label">Title</label>
+                        <input name="listing[title]" type="text" placeholder="Add a catchy title" class="form-control"
+                            required />
+                        <div class="valid-feedback">
+                            Title Looks Good!
+                        </div>
+
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea name="listing[description]" placeholder="Enter Description" type="text"
+                            class="form-control" required></textarea>
+                        <div class="invalid-feedback">
+                            Please Enter a Short Description!
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="image" class="form-label">Image Link</label>
+                        <input name="listing[image][url]" type="text" placeholder="Enter Your image URL/Link"
+                            class="form-control" />
+                    </div>
+                    <div class="row">
+                        <div class="mb-3 col-md-4">
+                            <label for="price" class="form-label">Price</label>
+                            <input name="listing[price]" type="number" placeholder="1200" class="form-control"
+                                required />
+                            <div class="invalid-feedback">
+                                Price should be valid!
+                            </div>
+                        </div>
+
+                        <div class="mb-3 col-md-8">
+                            <label for="country" class="form-label">Country</label>
+                            <input name="listing[country]" type="text" placeholder="Enter the country"
+                                class="form-control" required />
+                            <div class="invalid-feedback">
+                                Country name should be valid!
+                            </div>
+                        </div>
+
+                    </div>
+                    <div class="mb-3">
+                        <label for="location" class="form-label">Location</label>
+                        <input name="listing[location]" type="text" placeholder="Udaipur, Rajasthan"
+                            class="form-control" required />
+                        <div class="invalid-feedback">
+                            Location should be valid!
+                        </div>
+                    </div>
+
+
+                    <br><br>
+
+                    <button class="btn btn-dark all-btn" type="submit">Add</button>
+                    <br><br><br><br>
+
+                </form>
+            </div>
+        </div>
+    </body>
+
+    </html>
