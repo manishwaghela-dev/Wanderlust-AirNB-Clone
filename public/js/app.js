@@ -1,6 +1,17 @@
 (() => {
   "use strict";
 
+  const FALLBACK_IMG =
+    "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=800&q=80";
+
+  document.querySelectorAll("img.card-img-top, img.show-img").forEach((img) => {
+    img.addEventListener("error", () => {
+      if (img.dataset.fallbackApplied) return;
+      img.dataset.fallbackApplied = "1";
+      img.src = FALLBACK_IMG;
+    });
+  });
+
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")

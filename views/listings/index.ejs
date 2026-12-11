@@ -57,21 +57,31 @@
 
 <!-- Category Filter Strip & Sort Controls -->
 <div id="defaultListingsSection">
-  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3">
-    <div class="category-strip flex-grow-1">
+  <div class="category-strip mb-3">
+    <a
+      href="/listings<%= filters.q ? '?q=' + encodeURIComponent(filters.q) : '' %>"
+      class="category-chip <%= !filters.category ? 'active' : '' %>"
+    >
+      <i class="fa-solid fa-border-all"></i>All Stays
+    </a>
+    <% for (const cat of categories) { %>
       <a
-        href="/listings<%= filters.q ? '?q=' + encodeURIComponent(filters.q) : '' %>"
-        class="category-chip <%= !filters.category ? 'active' : '' %>"
+        href="/listings?category=<%= encodeURIComponent(cat) %><%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %><%= filters.maxPrice ? '&maxPrice=' + encodeURIComponent(filters.maxPrice) : '' %><%= filters.sort ? '&sort=' + encodeURIComponent(filters.sort) : '' %>"
+        class="category-chip <%= filters.category === cat ? 'active' : '' %>"
       >
-        <i class="fa-solid fa-border-all"></i>All Stays
+        <i class="fa-solid <%= categoryIcons[cat] || 'fa-house' %>"></i><%= cat %>
       </a>
-      <% for (const cat of categories) { %>
-        <a
-          href="/listings?category=<%= encodeURIComponent(cat) %><%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %><%= filters.maxPrice ? '&maxPrice=' + encodeURIComponent(filters.maxPrice) : '' %><%= filters.sort ? '&sort=' + encodeURIComponent(filters.sort) : '' %>"
-          class="category-chip <%= filters.category === cat ? 'active' : '' %>"
-        >
-          <i class="fa-solid <%= categoryIcons[cat] || 'fa-house' %>"></i><%= cat %>
-        </a>
+    <% } %>
+  </div>
+
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div class="d-flex align-items-baseline gap-2">
+      <h4 class="mb-0 fw-bold">
+        <%= filters.category ? filters.category + ' Stays' : 'Explore Stays' %>
+        <span class="text-muted fs-6 fw-normal">(<%= pagination.totalCount %> found)</span>
+      </h4>
+      <% if (filters.q || filters.category || filters.maxPrice) { %>
+        <a href="/listings" class="small text-decoration-none text-danger">Clear filters</a>
       <% } %>
     </div>
 
@@ -82,28 +92,18 @@
         type="number"
         name="maxPrice"
         class="form-control form-control-sm"
-        style="width: 130px;"
+        style="width: 135px;"
         placeholder="Max ₹ / night"
         min="0"
         value="<%= filters.maxPrice || '' %>"
       />
-      <select name="sort" class="form-select form-select-sm" style="width: 160px;">
+      <select name="sort" class="form-select form-select-sm" style="width: 170px;">
         <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
         <option value="price_asc" <%= filters.sort === 'price_asc' ? 'selected' : '' %>>Price: Low to High</option>
         <option value="price_desc" <%= filters.sort === 'price_desc' ? 'selected' : '' %>>Price: High to Low</option>
       </select>
-      <button type="submit" class="btn btn-sm btn-outline-dark">Apply</button>
+      <button type="submit" class="btn btn-sm btn-outline-dark px-3">Apply</button>
     </form>
-  </div>
-
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h4 class="mb-0 fw-bold">
-      <%= filters.category ? filters.category + ' Stays' : 'Explore Stays' %>
-      <span class="text-muted fs-6 fw-normal">(<%= pagination.totalCount %> found)</span>
-    </h4>
-    <% if (filters.q || filters.category || filters.maxPrice) { %>
-      <a href="/listings" class="small text-decoration-none text-danger">Clear filters</a>
-    <% } %>
   </div>
 
   <% if (allListings.length === 0) { %>
