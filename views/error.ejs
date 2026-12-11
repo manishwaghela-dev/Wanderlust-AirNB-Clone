@@ -1,9 +1,13 @@
 <% layout("/layouts/boilerplate") %>
 
-    <div class="row mt-5">
-        <div class="alert alert-danger col-6 offset-3" role="alert">
-            <h4 class="alert-heading">
-                <%= message %>
-            </h4>
-        </div>
+<div class="row justify-content-center my-5">
+  <div class="col-md-8 col-lg-6">
+    <div class="alert alert-danger rounded-4 p-4 shadow-sm" role="alert">
+      <h4 class="alert-heading fw-bold mb-2">
+        Error <%= typeof statusCode !== 'undefined' ? statusCode : 500 %>
+      </h4>
+      <p class="mb-3"><%= message %></p>
+      <a href="/listings" class="btn btn-outline-danger btn-sm">Back to Explore</a>
     </div>
+  </div>
+</div>

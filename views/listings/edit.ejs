@@ -1,75 +1,175 @@
 <% layout("/layouts/boilerplate") %>
 
-    <body>
-        <div class="row">
-            <div class="col-8 offset-2 mt-3">
-                <!-- <br><br> -->
-                <H2>Edit your List</H2>
+<div class="row justify-content-center my-4">
+  <div class="col-lg-8">
+    <h2 class="fw-bold mb-3">Edit Your Listing</h2>
 
-                <form action="/listings/<%= listing._id%>?_method=PUT" method="POST" class="needs-validation" novalidate>
-                    <div class="mb-3">
-                        <label for="title" class="form-label">Title</label>
-                        <input class="form-control" name="listing[title]" type="text" value="<%=listing.title %>" required>
-                        <div class="valid-feedback">
-                            Title Looks Good!
-                        </div>
+    <!-- AI Host Assistant -->
+    <div class="ai-panel p-3 mb-4">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <div>
+          <span class="ai-badge me-2"><i class="fa-solid fa-sparkles me-1"></i>Gemini AI Host Assistant</span>
+          <span class="fw-semibold small">Refresh title &amp; description with AI</span>
+        </div>
+        <span id="aiDraftStatus"></span>
+      </div>
+      <div class="row g-2 align-items-center">
+        <div class="col-md-8">
+          <input
+            id="aiHostNotes"
+            type="text"
+            class="form-control form-control-sm"
+            placeholder="Add new highlights to emphasize..."
+          />
+        </div>
+        <div class="col-md-4 d-grid">
+          <button id="aiDraftBtn" type="button" class="btn btn-sm all-btn">
+            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Rewrite with AI
+          </button>
+        </div>
+      </div>
+    </div>
 
-                    </div>
+    <form
+      action="/listings/<%= listing._id %>?_method=PUT"
+      method="POST"
+      enctype="multipart/form-data"
+      class="needs-validation bg-white p-4 rounded-4 border shadow-sm"
+      novalidate
+    >
+      <div class="mb-3">
+        <label for="title" class="form-label fw-semibold">Title</label>
+        <input
+          id="title"
+          class="form-control"
+          name="listing[title]"
+          type="text"
+          value="<%= listing.title %>"
+          minlength="3"
+          required
+        />
+        <div class="invalid-feedback">Please provide a valid title.</div>
+      </div>
 
-                    <div class="mb-3">
-                        <label for="description" class="form-label">Description</label>
-                        <textarea class="form-control" name="listing[description]"
-                            type="text" required ><%=listing.description %></textarea>
-                            <div class="invalid-feedback">
-                            Please Enter a Short Description!
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="mb-3 col-md-4">
-                            <label for="price" class="form-label">Price</label>
-                            <input class="form-control" name="listing[price]" type="price" value="<%=listing.price %>" required>
-                            <div class="invalid-feedback">
-                                Price should be valid!
-                            </div>
-                        </div>
-                        <div class="mb-3 col-md-8">
-                            <label for="country" class="form-label">Country</label>
-                            <input class="form-control" name="listing[country]" type="text"
-                                value="<%=listing.country %>" required>
-                                <div class="invalid-feedback">
-                                Country name should be valid!
-                            </div>
-                        </div>
+      <div class="mb-3">
+        <label for="description" class="form-label fw-semibold">Description</label>
+        <textarea
+          id="description"
+          class="form-control"
+          name="listing[description]"
+          rows="4"
+          minlength="10"
+          required
+        ><%= listing.description %></textarea>
+        <div class="invalid-feedback">Please enter a description (at least 10 characters).</div>
+      </div>
 
-                    </div>
+      <div class="row">
+        <div class="mb-3 col-md-6">
+          <label for="listingImage" class="form-label fw-semibold">Upload New Photo (optional)</label>
+          <input
+            id="listingImage"
+            name="listingImage"
+            type="file"
+            accept="image/*"
+            class="form-control"
+          />
+        </div>
+        <div class="mb-3 col-md-6">
+          <label for="imageUrl" class="form-label fw-semibold">Image URL</label>
+          <input
+            id="imageUrl"
+            class="form-control"
+            name="listing[image][url]"
+            type="text"
+            value="<%= listing.image && listing.image.url ? listing.image.url : '' %>"
+          />
+          <div class="form-text">Leave unchanged to keep current photo.</div>
+        </div>
+      </div>
 
-                    <div class="mb-3">
-                        <label for="image" class="form-label">Image</label>
-                        <input class="form-control" name="listing[image]" type="image" value="<%=listing.image %>" required>
-                        <div class="invalid-feedback">
-                                Please enter the valid image link!
-                            </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="location" class="form-label">Location</label>
-                        <input class="form-control" name="listing[location]" type="text" value="<%=listing.location %>" required>
-                        <div class="invalid-feedback">
-                                Location should be valid!
-                            </div>
-                    </div>
-
-                    <button class=" btn btn-dark all-btn mt-3">
-                        Edit
-                    </button>
-                    <br><br>
-                    <!-- btn dark for boostrap all btn for same styling margin top 3 bettr than br tag -->
-
-                </form>
-            </div>
+      <div class="row">
+        <div class="mb-3 col-md-4">
+          <label for="price" class="form-label fw-semibold">Price per Night (&#8377;)</label>
+          <input
+            id="price"
+            class="form-control"
+            name="listing[price]"
+            type="number"
+            min="0"
+            value="<%= listing.price %>"
+            required
+          />
+          <div class="invalid-feedback">Price should be valid.</div>
         </div>
 
-    </body>
+        <div class="mb-3 col-md-4">
+          <label for="category" class="form-label fw-semibold">Category</label>
+          <select id="category" name="listing[category]" class="form-select">
+            <% for (const cat of categories) { %>
+              <option value="<%= cat %>" <%= listing.category === cat ? 'selected' : '' %>><%= cat %></option>
+            <% } %>
+          </select>
+        </div>
 
-    </html>
-    
+        <div class="mb-3 col-md-4">
+          <label for="maxGuests" class="form-label fw-semibold">Max Guests</label>
+          <input
+            id="maxGuests"
+            class="form-control"
+            name="listing[maxGuests]"
+            type="number"
+            min="1"
+            max="30"
+            value="<%= listing.maxGuests || 4 %>"
+            required
+          />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="mb-3 col-md-6">
+          <label for="location" class="form-label fw-semibold">Location</label>
+          <input
+            id="location"
+            class="form-control"
+            name="listing[location]"
+            type="text"
+            value="<%= listing.location %>"
+            required
+          />
+          <div class="invalid-feedback">Location should be valid.</div>
+        </div>
+
+        <div class="mb-3 col-md-6">
+          <label for="country" class="form-label fw-semibold">Country</label>
+          <input
+            id="country"
+            class="form-control"
+            name="listing[country]"
+            type="text"
+            value="<%= listing.country %>"
+            required
+          />
+          <div class="invalid-feedback">Country name should be valid.</div>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label for="amenities" class="form-label fw-semibold">Amenities (comma-separated)</label>
+        <input
+          id="amenities"
+          class="form-control"
+          name="listing[amenities]"
+          type="text"
+          value="<%= (listing.amenities || []).join(', ') %>"
+        />
+      </div>
+
+      <div class="d-flex gap-2">
+        <button class="btn all-btn px-4" type="submit">Save Changes</button>
+        <a href="/listings/<%= listing._id %>" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>

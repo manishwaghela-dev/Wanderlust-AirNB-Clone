@@ -1,19 +1,71 @@
-const joi = require('joi');
+const joi = require("joi");
 
- module.exports.listingSchema = joi.object({
-    lisitng: joi.object({
-        title: joi.string().required(),
-        description: joi.string().required(),
-        country: joi.string().required(),
-        price: joi.number().required().min(0),
-        location: joi.string().required(),
-        image: joi.string().required().allow("", null)
-    }).required()
-}); 
+const LISTING_CATEGORIES = [
+  "Trending",
+  "Beachfront",
+  "Mountain",
+  "City",
+  "Countryside",
+  "Luxury",
+  "Cabins",
+  "Lakefront",
+  "Unique Stays",
+];
+
+const imageUrlValidator = (value, helpers) => {
+  if (value === "" || value === null || value === undefined) {
+    return value;
+  }
+  const trimmed = String(value).trim();
+  if (trimmed.startsWith("/uploads/")) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return trimmed;
+    }
+  } catch {
+    // Fall through to validation error
+  }
+  return helpers.message("Image URL must be a valid http(s) URL or uploaded file path");
+};
+
+module.exports.LISTING_CATEGORIES = LISTING_CATEGORIES;
+
+module.exports.listingSchema = joi.object({
+  listing: joi.object({
+    title: joi.string().trim().min(3).max(120).required(),
+    description: joi.string().trim().min(10).max(2000).required(),
+    country: joi.string().trim().min(2).max(100).required(),
+    price: joi.number().required().min(0).max(1000000),
+    location: joi.string().trim().min(2).max(120).required(),
+    category: joi.string().valid(...LISTING_CATEGORIES).optional().default("Trending"),
+    maxGuests: joi.number().integer().min(1).max(30).optional().default(4),
+    amenities: joi.alternatives().try(
+      joi.array().items(joi.string().trim().max(60)),
+      joi.string().allow("", null)
+    ).optional(),
+    image: joi.object({
+      url: joi.string().custom(imageUrlValidator).allow("", null).optional(),
+      filename: joi.string().allow("", null).optional(),
+    }).optional(),
+  }).required(),
+});
 
 module.exports.reviewSchema = joi.object({
-    review: joi.object({
-        rating: joi.number().required().min(1).max(5),
-        comment: joi.string().required(),
-   }).required()
-})
+  review: joi.object({
+    rating: joi.number().required().min(1).max(5),
+    comment: joi.string().trim().min(2).max(1000).required(),
+  }).required(),
+});
+
+module.exports.bookingSchema = joi.object({
+  booking: joi.object({
+    checkIn: joi.date().iso().required(),
+    checkOut: joi.date().iso().greater(joi.ref("checkIn")).required().messages({
+      "date.greater": "Check-out date must be after check-in date",
+    }),
+    guests: joi.number().integer().min(1).max(30).required(),
+  }).required(),
+});

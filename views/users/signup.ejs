@@ -1,0 +1,43 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="row justify-content-center my-5">
+  <div class="col-md-6 col-lg-5">
+    <div class="bg-white p-4 p-md-5 rounded-4 border shadow-sm">
+      <h3 class="fw-bold mb-1">Create your account</h3>
+      <p class="text-muted small mb-4">Join WanderLust to book stays, host properties, and leave reviews.</p>
+
+      <form action="/signup" method="POST" class="needs-validation" novalidate>
+        <div class="mb-3">
+          <label for="fullName" class="form-label fw-semibold">Full Name</label>
+          <input id="fullName" name="fullName" type="text" class="form-control" placeholder="Jane Doe" />
+        </div>
+
+        <div class="mb-3">
+          <label for="username" class="form-label fw-semibold">Username</label>
+          <input id="username" name="username" type="text" class="form-control" required />
+          <div class="invalid-feedback">Please choose a username.</div>
+        </div>
+
+        <div class="mb-3">
+          <label for="email" class="form-label fw-semibold">Email</label>
+          <input id="email" name="email" type="email" class="form-control" required />
+          <div class="invalid-feedback">Please provide a valid email address.</div>
+        </div>
+
+        <div class="mb-4">
+          <label for="password" class="form-label fw-semibold">Password</label>
+          <input id="password" name="password" type="password" minlength="6" class="form-control" required />
+          <div class="invalid-feedback">Password must be at least 6 characters.</div>
+        </div>
+
+        <div class="d-grid">
+          <button type="submit" class="btn all-btn py-2 fw-semibold">Sign up</button>
+        </div>
+      </form>
+
+      <p class="text-center small text-muted mt-3 mb-0">
+        Already have an account? <a href="/login" class="text-danger fw-semibold text-decoration-none">Log in</a>
+      </p>
+    </div>
+  </div>
+</div>

@@ -2,112 +2,190 @@ body {
   font-family: "Plus Jakarta Sans", sans-serif !important;
   display: flex;
   flex-direction: column;
-  min-height: 100vh
+  min-height: 100vh;
+  background-color: #fafafa;
+  color: #222222;
 }
 
-/* boilerplate me jo container class hai usse puri height occupied kia & footer bottom me jake fit ho jayenga */
-.container{
-  flex: 1;
-}
-/* Navbar styling */
-.navbar{
-    height: 5rem;
+.navbar {
+  min-height: 4.5rem;
 }
 
-.fa-compass{
-    color: #fe424d;
-    font-size: 2rem;
+.fa-compass {
+  color: #fe424d;
+  font-size: 1.9rem;
 }
 
-.nav-link{
-    color: #222 !important; /* ! importan hum iss liye likhte hai ki hum chhahte hai boostrapp ki styling humari styline overlap kr jaye*/
+.brand-text {
+  color: #fe424d;
+  letter-spacing: -0.02em;
 }
 
-/* footer styling */
-
-.f-links a{
-    text-decoration: none;
-    color: #222222;
+.nav-link {
+  color: #222222 !important;
 }
 
-.f-links, .f-info-socials, .f-info-brand{
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-right: 1rem;
-    font-size: 1.2rem;
-    vertical-align: middle;
+.nav-link.active {
+  color: #fe424d !important;
 }
 
-.f-links a:hover{
-    text-decoration: underline;
-}
-.f-info{
-    text-align: center;
-    display: flex;
-    background-color: #ebebeb;
-    height: 8rem;
-    flex-wrap: wrap; /* every divs in single line */
-    justify-content: center;
-    align-items:space-evenly;
-}   
-
-/* Cards */
-
-.listing-card{
-    border: none !important; 
-    margin-bottom: 2rem;
+.nav-search-input {
+  min-width: 220px;
 }
 
-.card-img-top{
-    border-radius: 1rem !important; 
-    width: 100% !important;
-    object-fit: cover !important;
+/* Footer */
+.f-info {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  background-color: #f1f1f1;
+  justify-content: center;
+  align-items: center;
 }
 
-.card-body{
-    padding: 0 !important;
+.f-info-socials,
+.f-info-brand,
+.f-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
 }
 
-.card-text{
-    font-size: 400 !important;
+.f-info-socials i {
+  font-size: 1.25rem;
 }
 
-.listings-link{
-    text-decoration: none ;
+.f-links a {
+  text-decoration: none;
+  color: #222222;
 }
 
-/* card overlay hovering effect for cards */
-
-.card-img-overlay{
-    opacity: 0;
+.f-links a:hover {
+  text-decoration: underline;
 }
 
-.card-img-overlay:hover{
-   opacity: 0.2;  
-   background-color: white; 
+/* Category Filter Bar */
+.category-strip {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 0.5rem 0.25rem;
+  scrollbar-width: thin;
 }
 
-/*  All submit btns of ejs pages - */
-
-.all-btn{
-    background-color: #fe424d !important;
-    border: none !important;
+.category-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid #dddddd;
+  background: #ffffff;
+  color: #333333;
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
 }
 
-/* show page */
-.show-img{
-    height: 30vh;
+.category-chip:hover,
+.category-chip.active {
+  border-color: #fe424d;
+  background-color: #fff1f2;
+  color: #fe424d;
 }
 
-/* show-btn */
-.show-btn{
-    display: flex;
+/* Listing Cards */
+.listing-card {
+  border: none !important;
+  background: transparent !important;
+  transition: transform 0.2s ease;
 }
 
-.show-card{
-    padding-left: 0;
-    padding-right: 0;
+.listing-card:hover {
+  transform: translateY(-3px);
 }
 
+.card-img-wrapper {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  aspect-ratio: 4 / 3;
+  background-color: #eaeaea;
+}
+
+.card-img-top {
+  width: 100%;
+  height: 100%;
+  object-fit: cover !important;
+  border-radius: 1rem !important;
+}
+
+.category-badge {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  background: rgba(255, 255, 255, 0.92);
+  color: #222222;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+}
+
+.listings-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Buttons */
+.all-btn {
+  background-color: #fe424d !important;
+  border-color: #fe424d !important;
+  color: #ffffff !important;
+}
+
+.all-btn:hover {
+  background-color: #e23641 !important;
+  border-color: #e23641 !important;
+}
+
+/* Show Page */
+.show-img {
+  width: 100%;
+  max-height: 440px;
+  object-fit: cover;
+  border-radius: 1rem;
+}
+
+.booking-sticky-card {
+  position: sticky;
+  top: 5.5rem;
+  border-radius: 1rem;
+}
+
+.listing-map {
+  width: 100%;
+  height: 320px;
+  border-radius: 1rem;
+  z-index: 1;
+}
+
+/* AI Assistant Panels */
+.ai-panel {
+  border: 1px solid #ffd6da;
+  background: linear-gradient(135deg, #ffffff 0%, #fff7f8 100%);
+  border-radius: 1rem;
+}
+
+.ai-badge {
+  background-color: #fe424d;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}

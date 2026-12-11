@@ -1,0 +1,90 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="my-4">
+  <h2 class="fw-bold mb-4">My Trips &amp; Reservations</h2>
+
+  <% if (myBookings.length === 0) { %>
+    <div class="bg-white p-4 rounded-4 border text-center mb-5">
+      <p class="text-muted mb-3">You have not booked any stays yet.</p>
+      <a href="/listings" class="btn all-btn">Explore Stays</a>
+    </div>
+  <% } else { %>
+    <div class="row g-3 mb-5">
+      <% for (const b of myBookings) { %>
+        <div class="col-md-6">
+          <div class="card h-100 rounded-4 border shadow-sm">
+            <div class="card-body p-4">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <h5 class="fw-bold mb-0">
+                  <% if (b.listing) { %>
+                    <a href="/listings/<%= b.listing._id %>" class="text-decoration-none text-dark">
+                      <%= b.listing.title %>
+                    </a>
+                  <% } else { %>
+                    Listing unavailable
+                  <% } %>
+                </h5>
+                <span class="badge <%= b.status === 'confirmed' ? 'bg-success' : 'bg-secondary' %> text-uppercase">
+                  <%= b.status %>
+                </span>
+              </div>
+              <% if (b.listing) { %>
+                <p class="text-muted small mb-2">
+                  <i class="fa-solid fa-location-dot text-danger me-1"></i><%= b.listing.location %>, <%= b.listing.country %>
+                </p>
+              <% } %>
+              <div class="small mb-2">
+                <strong>Dates:</strong>
+                <%= new Date(b.checkIn).toLocaleDateString("en-IN") %> &rarr; <%= new Date(b.checkOut).toLocaleDateString("en-IN") %>
+                (<%= b.nights %> <%= b.nights === 1 ? 'night' : 'nights' %>)
+              </div>
+              <div class="small mb-3">
+                <strong>Guests:</strong> <%= b.guests %> &bull;
+                <strong>Total:</strong> &#8377; <%= Number(b.totalPrice || 0).toLocaleString("en-IN") %>
+              </div>
+              <% if (b.status === 'confirmed') { %>
+                <form action="/bookings/<%= b._id %>/cancel?_method=PATCH" method="POST">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Cancel Reservation</button>
+                </form>
+              <% } %>
+            </div>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+
+  <h3 class="fw-bold mb-3">Guest Reservations on Your Listings</h3>
+  <% if (hostBookings.length === 0) { %>
+    <div class="bg-white p-4 rounded-4 border text-muted small">
+      No guest bookings on your hosted listings yet.
+    </div>
+  <% } else { %>
+    <div class="table-responsive bg-white rounded-4 border p-3">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Property</th>
+            <th>Guest</th>
+            <th>Dates</th>
+            <th>Guests</th>
+            <th>Total</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% for (const hb of hostBookings) { %>
+            <tr>
+              <td><%= hb.listing ? hb.listing.title : 'Removed listing' %></td>
+              <td><%= hb.guest ? hb.guest.username : 'Guest' %></td>
+              <td><%= new Date(hb.checkIn).toLocaleDateString("en-IN") %> - <%= new Date(hb.checkOut).toLocaleDateString("en-IN") %></td>
+              <td><%= hb.guests %></td>
+              <td>&#8377; <%= Number(hb.totalPrice || 0).toLocaleString("en-IN") %></td>
+              <td><span class="badge <%= hb.status === 'confirmed' ? 'bg-success' : 'bg-secondary' %>"><%= hb.status %></span></td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>

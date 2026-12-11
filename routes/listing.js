@@ -1,87 +1,221 @@
 const express = require("express");
 const router = express.Router();
+const wrapAsync = require("../utils/wrapAsync.js");
+const Listing = require("../models/listing.js");
+const Booking = require("../models/booking.js");
+const { LISTING_CATEGORIES } = require("../schema.js");
+const { isLoggedIn, isOwner, validateListing, upload } = require("../middleware.js");
+const { resolveCoordinates } = require("../utils/geocode.js");
 
+function parseAmenities(rawAmenities) {
+  if (Array.isArray(rawAmenities)) {
+    return rawAmenities.map((a) => String(a).trim()).filter(Boolean);
+  }
+  if (typeof rawAmenities === "string") {
+    return rawAmenities
+      .split(",")
+      .map((a) => a.trim())
+      .filter(Boolean);
+  }
+  return ["WiFi", "Kitchen", "Air conditioning"];
+}
 
-// index route for all listings as link 
-
-app.get("/listings", 
+// Index route with search, category filter, price cap, sorting, and pagination
+router.get(
+  "/",
   wrapAsync(async (req, res) => {
-  const allListings = await Listing.find({});
-  res.render("listings/index.ejs", {allListings});
+    const {
+      q = "",
+      category = "",
+      maxPrice = "",
+      sort = "newest",
+      page = "1",
+    } = req.query;
+
+    const filter = {};
+    const trimmedQ = String(q).trim();
+    if (trimmedQ) {
+      const safe = trimmedQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const rx = new RegExp(safe, "i");
+      filter.$or = [{ title: rx }, { location: rx }, { country: rx }, { description: rx }];
+    }
+
+    if (category && LISTING_CATEGORIES.includes(category)) {
+      filter.category = category;
+    }
+
+    const numericMax = Number(maxPrice);
+    if (maxPrice !== "" && Number.isFinite(numericMax) && numericMax > 0) {
+      filter.price = { $lte: numericMax };
+    }
+
+    let sortObj = { createdAt: -1 };
+    if (sort === "price_asc") sortObj = { price: 1 };
+    else if (sort === "price_desc") sortObj = { price: -1 };
+
+    const limit = 12;
+    const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const totalCount = await Listing.countDocuments(filter);
+    const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+    const safePage = Math.min(currentPage, totalPages);
+
+    const allListings = await Listing.find(filter)
+      .sort(sortObj)
+      .skip((safePage - 1) * limit)
+      .limit(limit)
+      .populate("reviews");
+
+    res.render("listings/index.ejs", {
+      allListings,
+      categories: LISTING_CATEGORIES,
+      filters: { q: trimmedQ, category, maxPrice, sort },
+      pagination: { currentPage: safePage, totalPages, totalCount },
+    });
   })
 );
 
-// create route for creating new list 
+// New listing form
+router.get("/new", isLoggedIn, (req, res) => {
+  res.render("listings/new.ejs", { categories: LISTING_CATEGORIES });
+});
 
-app.get("/listings/new", (req, res)=>{
-  // const {title, description, price, location, country} = req.body;
-  // res.render("listings/newList.ejs", {title, description, price, location, country});
-  res.render("listings/new.ejs");
-})
+// Show route
+router.get(
+  "/:id",
+  wrapAsync(async (req, res) => {
+    const { id } = req.params;
+    const listing = await Listing.findById(id)
+      .populate({
+        path: "reviews",
+        populate: { path: "author", select: "username fullName" },
+      })
+      .populate("owner", "username fullName email");
 
+    if (!listing) {
+      req.flash("error", "The listing you requested does not exist.");
+      return res.redirect("/listings");
+    }
 
+    const upcomingBookings = await Booking.find({
+      listing: listing._id,
+      status: "confirmed",
+      checkOut: { $gte: new Date() },
+    })
+      .select("checkIn checkOut")
+      .sort({ checkIn: 1 })
+      .lean();
 
+    const avgRating = listing.reviews.length
+      ? (
+          listing.reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) /
+          listing.reviews.length
+        ).toFixed(1)
+      : null;
 
-// show route when user click the index route link
-
-app.get("/listings/:id",
-   wrapAsync(async (req, res)=>{
-  let { id } = req.params;
-  const listing = await Listing.findById(id).populate("reviews"); // query hai jo listing var me add ki hai and res,render ki help se show ki hai page pe
-  res.render("listings/show.ejs", {listing});
-})
+    res.render("listings/show.ejs", { listing, upcomingBookings, avgRating });
+  })
 );
 
-// create route for adding new list into database
+// Create listing
+router.post(
+  "/",
+  isLoggedIn,
+  upload.single("listingImage"),
+  validateListing,
+  wrapAsync(async (req, res) => {
+    const listingData = { ...req.body.listing };
+    listingData.amenities = parseAmenities(listingData.amenities);
 
-app.post(
-  "/listings", 
-   validateListing, 
-   wrapAsync(async (req, res, next) => { 
-    // if(!req.body.listing){
-    //   throw new ExpressError(400, "Sent Valid data for listing!");
-    // }
-  // let {title, description, image, price, country, location} = req.body;
-  // let listing = req.body.listing; // listing object banake usme sare var store kr liye shorthand for syntax
-  const newListings = new Listing(req.body.listing); // parse listing in new lisitngs
-  await newListings.save();
-  res.redirect("/listings");
-   })
+    if (req.file) {
+      listingData.image = {
+        url: `/uploads/${req.file.filename}`,
+        filename: req.file.filename,
+      };
+    } else if (!listingData.image || !listingData.image.url) {
+      listingData.image = { url: "", filename: "listingimage" };
+    }
+
+    listingData.coordinates = await resolveCoordinates(listingData.location, listingData.country);
+
+    const newListing = new Listing(listingData);
+    newListing.owner = req.user._id;
+    await newListing.save();
+
+    req.flash("success", "New listing created successfully!");
+    res.redirect(`/listings/${newListing._id}`);
+  })
 );
 
-// Edit route for existing lisitng
-
-app.get("/listings/:id/edit", wrapAsync(async (req, res) => {
-  let { id } = req.params;
-  const listing = await Listing.findById(id); // query hai jo listing var me add ki hai and res,render ki help se show ki hai page pe
-  res.render("listings/edit.ejs", {listing});
-})
+// Edit form
+router.get(
+  "/:id/edit",
+  isLoggedIn,
+  isOwner,
+  wrapAsync(async (req, res) => {
+    const { id } = req.params;
+    const listing = await Listing.findById(id);
+    if (!listing) {
+      req.flash("error", "Listing not found.");
+      return res.redirect("/listings");
+    }
+    res.render("listings/edit.ejs", { listing, categories: LISTING_CATEGORIES });
+  })
 );
 
-// Update route for edit list 
+// Update listing
+router.put(
+  "/:id",
+  isLoggedIn,
+  isOwner,
+  upload.single("listingImage"),
+  validateListing,
+  wrapAsync(async (req, res) => {
+    const { id } = req.params;
+    const existing = await Listing.findById(id);
+    if (!existing) {
+      req.flash("error", "Listing not found.");
+      return res.redirect("/listings");
+    }
 
-app.put("/listings/:id", 
-   validateListing, validateReview,
-   wrapAsync(async (req, res) =>{
-  let { id } = req.params;
-  await Listing.findByIdAndUpdate(id, { ...req.body.listing }); // deconstructing, listing object ke andar parameters hai jisme hum deconstructing krke para update krr rahe hai new value ke sath
-  res.redirect(`/listings/${id}`);
-  
-})
+    const updatedData = { ...req.body.listing };
+    updatedData.amenities = parseAmenities(updatedData.amenities);
+
+    if (req.file) {
+      updatedData.image = {
+        url: `/uploads/${req.file.filename}`,
+        filename: req.file.filename,
+      };
+    } else if (!updatedData.image || !updatedData.image.url) {
+      updatedData.image = existing.image;
+    }
+
+    if (
+      updatedData.location !== existing.location ||
+      updatedData.country !== existing.country
+    ) {
+      updatedData.coordinates = await resolveCoordinates(
+        updatedData.location,
+        updatedData.country
+      );
+    }
+
+    await Listing.findByIdAndUpdate(id, updatedData, { runValidators: true });
+    req.flash("success", "Listing updated successfully!");
+    res.redirect(`/listings/${id}`);
+  })
 );
 
-// delete route for delete any list
-
-app.delete("/listings/:id", wrapAsync(async (req, res) => {
-  let { id } = req.params;
-  let deleteListing = await Listing.findByIdAndDelete(id);
-  console.log(deleteListing);
-  res.redirect("/listings");
-
-})
+// Delete listing
+router.delete(
+  "/:id",
+  isLoggedIn,
+  isOwner,
+  wrapAsync(async (req, res) => {
+    const { id } = req.params;
+    await Listing.findByIdAndDelete(id);
+    req.flash("success", "Listing deleted successfully.");
+    res.redirect("/listings");
+  })
 );
 
-
-
-
-
+module.exports = router;

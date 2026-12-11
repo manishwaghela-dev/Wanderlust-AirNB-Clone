@@ -1,37 +1,174 @@
-<% layout("/layouts/boilerplate") %>  <!-- common code written in boilerplate for all ejs pages.-->
+<% layout("/layouts/boilerplate") %>
 
-<body>
-    <h3>All Listings</h3>
+<%
+  const categoryIcons = {
+    Trending: "fa-fire",
+    Beachfront: "fa-umbrella-beach",
+    Mountain: "fa-mountain-sun",
+    City: "fa-city",
+    Countryside: "fa-tractor",
+    Luxury: "fa-gem",
+    Cabins: "fa-tree",
+    Lakefront: "fa-water",
+    "Unique Stays": "fa-campground",
+  };
+%>
 
-    <!-- <form method="GET" action="/listings/new">
-        <button>Create new listing</button>
-    </form> -->
-
-    <!-- boostrap se components mese simple card ek ready made html code le liya and usse loop me dalke print karvaya index.ejs page pe -->
-
-<div class="row row-cols-lg-3 row-cols-md-2 row-cols-sm-1">  
-       <% for (let listing of allListings) { %>
-        <a href="/listings/<%= listing._id %>" class="listings-link">
-  <div class="card col listing-card"  >
-  <img 
-  src="<%= listing.image.url%>" 
-  class="card-img-top" 
-  alt="listing_image" 
-  style="height: 20rem;"
-  >
-  <div class="card-img-overlay"></div>
-
-  <div class="card-body">
-    <p class="card-text">
-        <b> <%= listing.title %> </b><br>
-       &#8377; <%= listing.price.toLocaleString("en-IN")%>/night
-    </p>
+<!-- Gemini AI Natural Language Search Banner -->
+<section class="ai-panel p-3 p-md-4 mb-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <div class="d-flex align-items-center gap-2">
+      <span class="ai-badge"><i class="fa-solid fa-sparkles me-1"></i>Gemini AI Concierge</span>
+      <h5 class="mb-0 fw-bold">Find your stay with natural language</h5>
+    </div>
+    <span class="small text-muted">
+      <%= geminiConfigured ? "Live Gemini 4 Hydrogen connected" : "Smart local fallback active (add GEMINI_API_KEY for live AI)" %>
+    </span>
   </div>
- </div>
- </a>
- <% } %>
+  <form id="aiSearchForm" class="row g-2 align-items-center">
+    <div class="col-md-9">
+      <input
+        id="aiSearchInput"
+        type="text"
+        class="form-control"
+        placeholder="Try: 'romantic beachfront villa in Italy under 3000' or 'mountain cabin in US'"
+        required
+      />
+    </div>
+    <div class="col-md-3 d-grid">
+      <button id="aiSearchBtn" type="submit" class="btn all-btn">
+        <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Ask AI Search
+      </button>
+    </div>
+  </form>
+</section>
 
+<!-- Dynamic AI Search Results -->
+<section id="aiSearchResults" class="d-none mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h4 class="mb-0 fw-bold">AI Recommended Stays</h4>
+    <button id="clearAiSearchBtn" type="button" class="btn btn-sm btn-outline-secondary">
+      <i class="fa-solid fa-xmark me-1"></i>Reset to All Listings
+    </button>
+  </div>
+  <div id="aiSearchMeta" class="alert alert-light border mb-3"></div>
+  <div id="aiResultsGrid" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4"></div>
+</section>
 
+<!-- Category Filter Strip & Sort Controls -->
+<div id="defaultListingsSection">
+  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3">
+    <div class="category-strip flex-grow-1">
+      <a
+        href="/listings<%= filters.q ? '?q=' + encodeURIComponent(filters.q) : '' %>"
+        class="category-chip <%= !filters.category ? 'active' : '' %>"
+      >
+        <i class="fa-solid fa-border-all"></i>All Stays
+      </a>
+      <% for (const cat of categories) { %>
+        <a
+          href="/listings?category=<%= encodeURIComponent(cat) %><%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %><%= filters.maxPrice ? '&maxPrice=' + encodeURIComponent(filters.maxPrice) : '' %><%= filters.sort ? '&sort=' + encodeURIComponent(filters.sort) : '' %>"
+          class="category-chip <%= filters.category === cat ? 'active' : '' %>"
+        >
+          <i class="fa-solid <%= categoryIcons[cat] || 'fa-house' %>"></i><%= cat %>
+        </a>
+      <% } %>
+    </div>
 
-</body>
+    <form action="/listings" method="GET" class="d-flex flex-wrap align-items-center gap-2">
+      <% if (filters.q) { %><input type="hidden" name="q" value="<%= filters.q %>"><% } %>
+      <% if (filters.category) { %><input type="hidden" name="category" value="<%= filters.category %>"><% } %>
+      <input
+        type="number"
+        name="maxPrice"
+        class="form-control form-control-sm"
+        style="width: 130px;"
+        placeholder="Max ₹ / night"
+        min="0"
+        value="<%= filters.maxPrice || '' %>"
+      />
+      <select name="sort" class="form-select form-select-sm" style="width: 160px;">
+        <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
+        <option value="price_asc" <%= filters.sort === 'price_asc' ? 'selected' : '' %>>Price: Low to High</option>
+        <option value="price_desc" <%= filters.sort === 'price_desc' ? 'selected' : '' %>>Price: High to Low</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-dark">Apply</button>
+    </form>
+  </div>
 
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0 fw-bold">
+      <%= filters.category ? filters.category + ' Stays' : 'Explore Stays' %>
+      <span class="text-muted fs-6 fw-normal">(<%= pagination.totalCount %> found)</span>
+    </h4>
+    <% if (filters.q || filters.category || filters.maxPrice) { %>
+      <a href="/listings" class="small text-decoration-none text-danger">Clear filters</a>
+    <% } %>
+  </div>
+
+  <% if (allListings.length === 0) { %>
+    <div class="text-center py-5 bg-white rounded-4 border">
+      <i class="fa-regular fa-compass fa-2x text-muted mb-3"></i>
+      <h5>No stays found matching your filters</h5>
+      <p class="text-muted mb-3">Try clearing your search filters or exploring another category.</p>
+      <a href="/listings" class="btn all-btn">View All Listings</a>
+    </div>
+  <% } else { %>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+      <% for (const listing of allListings) { %>
+        <%
+          const avg = listing.reviews && listing.reviews.length
+            ? (listing.reviews.reduce((s, r) => s + (Number(r.rating) || 0), 0) / listing.reviews.length).toFixed(1)
+            : null;
+          const displayPrice = typeof listing.price === "number" ? listing.price.toLocaleString("en-IN") : "N/A";
+        %>
+        <div class="col">
+          <a href="/listings/<%= listing._id %>" class="listings-link">
+            <div class="card listing-card h-100">
+              <div class="card-img-wrapper">
+                <img
+                  src="<%= listing.image && listing.image.url ? listing.image.url : '' %>"
+                  class="card-img-top"
+                  alt="<%= listing.title %>"
+                  loading="lazy"
+                />
+                <span class="category-badge"><%= listing.category || 'Trending' %></span>
+              </div>
+              <div class="card-body pt-2">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <span class="fw-semibold text-truncate"><%= listing.title %></span>
+                  <% if (avg) { %>
+                    <span class="small fw-semibold text-nowrap">
+                      <i class="fa-solid fa-star text-warning"></i> <%= avg %>
+                    </span>
+                  <% } %>
+                </div>
+                <div class="text-muted small text-truncate"><%= listing.location %>, <%= listing.country %></div>
+                <div class="mt-1">
+                  <span class="fw-bold">&#8377; <%= displayPrice %></span>
+                  <span class="text-muted small">/ night</span>
+                </div>
+              </div>
+            </div>
+          </a>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+
+  <!-- Pagination -->
+  <% if (pagination.totalPages > 1) { %>
+    <nav class="mt-4 d-flex justify-content-center" aria-label="Listings pagination">
+      <ul class="pagination">
+        <% for (let p = 1; p <= pagination.totalPages; p++) { %>
+          <li class="page-item <%= p === pagination.currentPage ? 'active' : '' %>">
+            <a
+              class="page-link"
+              href="/listings?page=<%= p %><%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %><%= filters.category ? '&category=' + encodeURIComponent(filters.category) : '' %><%= filters.maxPrice ? '&maxPrice=' + encodeURIComponent(filters.maxPrice) : '' %><%= filters.sort ? '&sort=' + encodeURIComponent(filters.sort) : '' %>"
+            ><%= p %></a>
+          </li>
+        <% } %>
+      </ul>
+    </nav>
+  <% } %>
+</div>
