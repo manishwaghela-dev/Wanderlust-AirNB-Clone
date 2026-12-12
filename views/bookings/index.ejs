@@ -1,8 +1,17 @@
 <% layout("/layouts/boilerplate") %>
 
 <div class="my-4">
-  <h2 class="fw-bold mb-4">My Trips &amp; Reservations</h2>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h2 class="fw-bold mb-0">My Trips &amp; Host Reservations</h2>
+    <% if (hostedListings && hostedListings.length > 0) { %>
+      <div class="bg-white border rounded-pill px-3 py-2 small shadow-sm">
+        <span class="text-muted me-1">Confirmed Host Earnings:</span>
+        <strong class="text-success">&#8377; <%= Number(hostEarnings || 0).toLocaleString("en-IN") %></strong>
+      </div>
+    <% } %>
+  </div>
 
+  <h4 class="fw-bold mb-3">My Bookings (Guest History)</h4>
   <% if (myBookings.length === 0) { %>
     <div class="bg-white p-4 rounded-4 border text-center mb-5">
       <p class="text-muted mb-3">You have not booked any stays yet.</p>
@@ -24,9 +33,14 @@
                     Listing unavailable
                   <% } %>
                 </h5>
-                <span class="badge <%= b.status === 'confirmed' ? 'bg-success' : 'bg-secondary' %> text-uppercase">
-                  <%= b.status %>
-                </span>
+                <div class="d-flex gap-1">
+                  <span class="badge <%= b.status === 'confirmed' ? 'bg-success' : b.status === 'pending' ? 'bg-warning text-dark' : b.status === 'payment_failed' ? 'bg-danger' : 'bg-secondary' %> text-uppercase">
+                    <%= b.status %>
+                  </span>
+                  <span class="badge <%= b.paymentStatus === 'paid' ? 'bg-success-subtle text-success border' : b.paymentStatus === 'refunded' ? 'bg-info-subtle text-info-emphasis border' : 'bg-light text-dark border' %> text-uppercase">
+                    <%= b.paymentStatus || 'pending' %>
+                  </span>
+                </div>
               </div>
               <% if (b.listing) { %>
                 <p class="text-muted small mb-2">
@@ -38,15 +52,33 @@
                 <%= new Date(b.checkIn).toLocaleDateString("en-IN") %> &rarr; <%= new Date(b.checkOut).toLocaleDateString("en-IN") %>
                 (<%= b.nights %> <%= b.nights === 1 ? 'night' : 'nights' %>)
               </div>
-              <div class="small mb-3">
+              <div class="small mb-2">
                 <strong>Guests:</strong> <%= b.guests %> &bull;
                 <strong>Total:</strong> &#8377; <%= Number(b.totalPrice || 0).toLocaleString("en-IN") %>
               </div>
-              <% if (b.status === 'confirmed') { %>
-                <form action="/bookings/<%= b._id %>/cancel?_method=PATCH" method="POST">
-                  <button type="submit" class="btn btn-sm btn-outline-danger">Cancel Reservation</button>
-                </form>
+              <% if (b.razorpayPaymentId || b.razorpayOrderId) { %>
+                <div class="small text-muted font-monospace mb-3" style="font-size: 0.75rem;">
+                  <%= b.razorpayPaymentId ? `Txn: ${b.razorpayPaymentId}` : `Order: ${b.razorpayOrderId}` %>
+                </div>
               <% } %>
+
+              <div class="d-flex flex-wrap gap-2">
+                <% if (b.status === 'pending' || b.status === 'payment_failed') { %>
+                  <a href="/bookings/<%= b._id %>/checkout" class="btn btn-sm all-btn">
+                    <%= b.status === 'payment_failed' ? 'Retry Payment' : 'Complete Payment' %>
+                  </a>
+                <% } %>
+                <% if (b.status === 'confirmed' && b.paymentStatus === 'paid') { %>
+                  <a href="/bookings/<%= b._id %>/confirmation" class="btn btn-sm btn-outline-dark">
+                    View Receipt
+                  </a>
+                <% } %>
+                <% if (b.status === 'confirmed' || b.status === 'pending') { %>
+                  <form action="/bookings/<%= b._id %>/cancel?_method=PATCH" method="POST" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel Reservation</button>
+                  </form>
+                <% } %>
+              </div>
             </div>
           </div>
         </div>
@@ -54,14 +86,30 @@
     </div>
   <% } %>
 
-  <h3 class="fw-bold mb-3">Guest Reservations on Your Listings</h3>
+  <% if (hostedListings && hostedListings.length > 0) { %>
+    <h4 class="fw-bold mb-3">Your Hosted Properties (<%= hostedListings.length %>)</h4>
+    <div class="bg-white rounded-4 border p-3 mb-4">
+      <div class="d-flex flex-wrap gap-2">
+        <% for (const hl of hostedListings) { %>
+          <a href="/listings/<%= hl._id %>" class="btn btn-sm btn-outline-dark rounded-pill">
+            <%= hl.title %>
+            <span class="badge <%= hl.status === 'approved' ? 'bg-success' : hl.status === 'pending' ? 'bg-warning text-dark' : 'bg-danger' %> ms-1">
+              <%= hl.status %>
+            </span>
+          </a>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
+
+  <h4 class="fw-bold mb-3">Guest Reservations on Your Listings</h4>
   <% if (hostBookings.length === 0) { %>
     <div class="bg-white p-4 rounded-4 border text-muted small">
       No guest bookings on your hosted listings yet.
     </div>
   <% } else { %>
     <div class="table-responsive bg-white rounded-4 border p-3">
-      <table class="table align-middle mb-0">
+      <table class="table align-middle mb-0 small">
         <thead>
           <tr>
             <th>Property</th>
@@ -69,18 +117,26 @@
             <th>Dates</th>
             <th>Guests</th>
             <th>Total</th>
-            <th>Status</th>
+            <th>Booking</th>
+            <th>Payment</th>
           </tr>
         </thead>
         <tbody>
           <% for (const hb of hostBookings) { %>
             <tr>
-              <td><%= hb.listing ? hb.listing.title : 'Removed listing' %></td>
+              <td class="fw-semibold"><%= hb.listing ? hb.listing.title : 'Removed listing' %></td>
               <td><%= hb.guest ? hb.guest.username : 'Guest' %></td>
               <td><%= new Date(hb.checkIn).toLocaleDateString("en-IN") %> - <%= new Date(hb.checkOut).toLocaleDateString("en-IN") %></td>
               <td><%= hb.guests %></td>
               <td>&#8377; <%= Number(hb.totalPrice || 0).toLocaleString("en-IN") %></td>
-              <td><span class="badge <%= hb.status === 'confirmed' ? 'bg-success' : 'bg-secondary' %>"><%= hb.status %></span></td>
+              <td>
+                <span class="badge <%= hb.status === 'confirmed' ? 'bg-success' : hb.status === 'pending' ? 'bg-warning text-dark' : hb.status === 'payment_failed' ? 'bg-danger' : 'bg-secondary' %> text-uppercase">
+                  <%= hb.status %>
+                </span>
+              </td>
+              <td>
+                <span class="badge bg-light text-dark border text-uppercase"><%= hb.paymentStatus || 'pending' %></span>
+              </td>
             </tr>
           <% } %>
         </tbody>

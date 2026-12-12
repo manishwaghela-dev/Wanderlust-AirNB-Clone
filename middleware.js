@@ -5,7 +5,7 @@ const Listing = require("./models/listing.js");
 const Review = require("./models/review.js");
 const Booking = require("./models/booking.js");
 const ExpressError = require("./utils/ExpressError.js");
-const { listingSchema, reviewSchema, bookingSchema } = require("./schema.js");
+const { listingSchema, reviewSchema, bookingSchema, reportSchema } = require("./schema.js");
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -39,6 +39,42 @@ const isLoggedIn = (req, res, next) => {
     req.session.redirectUrl = req.originalUrl;
     req.flash("error", "Please log in to continue.");
     return res.redirect("/login");
+  }
+  if (req.user && req.user.isActive === false) {
+    return req.logout((err) => {
+      if (err) return next(err);
+      if (req.originalUrl.startsWith("/api/")) {
+        return res.status(403).json({ error: "Your account has been deactivated by an administrator." });
+      }
+      req.flash("error", "Your account has been deactivated by an administrator.");
+      return res.redirect("/login");
+    });
+  }
+  next();
+};
+
+const isAdmin = (req, res, next) => {
+  if (!req.isAuthenticated || !req.isAuthenticated() || !req.user) {
+    if (req.originalUrl.startsWith("/api/")) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    req.session.redirectUrl = req.originalUrl;
+    req.flash("error", "Please log in with an administrator account.");
+    return res.redirect("/admin/login");
+  }
+  if (req.user.isActive === false) {
+    return req.logout((err) => {
+      if (err) return next(err);
+      req.flash("error", "Your administrator account is deactivated.");
+      return res.redirect("/admin/login");
+    });
+  }
+  if (req.user.role !== "admin") {
+    if (req.originalUrl.startsWith("/api/")) {
+      return res.status(403).json({ error: "Forbidden: Administrator privileges required." });
+    }
+    req.flash("error", "Access denied. Administrator privileges are required.");
+    return res.redirect("/listings");
   }
   next();
 };
@@ -122,9 +158,20 @@ const validateBooking = (req, res, next) => {
   next();
 };
 
+const validateReport = (req, res, next) => {
+  const { error, value } = reportSchema.validate(req.body, { abortEarly: false });
+  if (error) {
+    const errMsg = error.details.map((el) => el.message).join(", ");
+    throw new ExpressError(400, errMsg);
+  }
+  req.body = value;
+  next();
+};
+
 module.exports = {
   upload,
   isLoggedIn,
+  isAdmin,
   saveRedirectUrl,
   isOwner,
   isReviewAuthor,
@@ -132,4 +179,5 @@ module.exports = {
   validateListing,
   validateReview,
   validateBooking,
+  validateReport,
 };

@@ -1,0 +1,121 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="my-4">
+  <%- include("./_nav.ejs", { title: "Listings & Report Moderation", activeTab: "listings" }) %>
+
+  <form action="/admin/listings" method="GET" class="bg-white p-3 rounded-4 border shadow-sm mb-4 row g-2 align-items-center">
+    <div class="col-md-5">
+      <input
+        type="text"
+        name="q"
+        class="form-control form-control-sm"
+        placeholder="Search by title, city, or country..."
+        value="<%= filters.q || '' %>"
+      />
+    </div>
+    <div class="col-md-3">
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Approval Statuses</option>
+        <option value="pending" <%= filters.status === 'pending' ? 'selected' : '' %>>Pending</option>
+        <option value="approved" <%= filters.status === 'approved' ? 'selected' : '' %>>Approved</option>
+        <option value="rejected" <%= filters.status === 'rejected' ? 'selected' : '' %>>Rejected</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="reported" class="form-select form-select-sm">
+        <option value="">All Listings</option>
+        <option value="true" <%= filters.reported === 'true' ? 'selected' : '' %>>Reported Only</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-sm all-btn">Filter</button>
+    </div>
+  </form>
+
+  <div class="bg-white rounded-4 border shadow-sm p-3 table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Property</th>
+          <th>Host</th>
+          <th>Location &amp; Coordinates</th>
+          <th>Price</th>
+          <th>Status</th>
+          <th>Reports</th>
+          <th class="text-end">Moderation Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (listings.length === 0) { %>
+          <tr>
+            <td colspan="7" class="text-center text-muted py-4">No listings match the selected filter.</td>
+          </tr>
+        <% } %>
+        <% for (const item of listings) { %>
+          <% const openReports = (item.reports || []).filter((r) => r.status === 'open'); %>
+          <tr>
+            <td>
+              <a href="/listings/<%= item._id %>" class="fw-semibold text-dark text-decoration-none"><%= item.title %></a>
+              <div class="text-muted" style="font-size: 0.78rem;"><%= item.category || 'Trending' %></div>
+            </td>
+            <td><%= item.owner ? item.owner.username : 'Unknown' %></td>
+            <td>
+              <div><%= item.location %>, <%= item.country %></div>
+              <% if (item.coordinates && typeof item.coordinates.lat === 'number' && typeof item.coordinates.lng === 'number') { %>
+                <span class="text-success" style="font-size: 0.75rem;">
+                  <i class="fa-solid fa-location-dot me-1"></i><%= item.coordinates.lat.toFixed(4) %>, <%= item.coordinates.lng.toFixed(4) %>
+                </span>
+              <% } else { %>
+                <span class="text-warning-emphasis" style="font-size: 0.75rem;">No coordinates</span>
+              <% } %>
+            </td>
+            <td class="fw-semibold">&#8377; <%= Number(item.price || 0).toLocaleString("en-IN") %></td>
+            <td>
+              <span class="badge <%= item.status === 'approved' ? 'bg-success' : item.status === 'pending' ? 'bg-warning text-dark' : 'bg-danger' %> text-uppercase">
+                <%= item.status || 'pending' %>
+              </span>
+              <% if (item.status === 'rejected' && item.rejectionReason) { %>
+                <div class="text-muted mt-1" style="font-size: 0.72rem;"><%= item.rejectionReason %></div>
+              <% } %>
+            </td>
+            <td>
+              <% if (openReports.length > 0) { %>
+                <span class="badge bg-danger mb-1"><%= openReports.length %> Open</span>
+                <% for (const rep of openReports.slice(0, 2)) { %>
+                  <div class="text-muted" style="font-size: 0.74rem;">
+                    &bull; <%= rep.reason %> (<%= rep.reporter ? rep.reporter.username : 'Guest' %>)
+                  </div>
+                <% } %>
+              <% } else { %>
+                <span class="text-muted">None</span>
+              <% } %>
+            </td>
+            <td class="text-end text-nowrap">
+              <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                <% if (item.status !== 'approved') { %>
+                  <form action="/admin/listings/<%= item._id %>/approve?_method=PATCH" method="POST" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                  </form>
+                <% } %>
+                <% if (item.status !== 'rejected') { %>
+                  <form action="/admin/listings/<%= item._id %>/reject?_method=PATCH" method="POST" class="d-inline">
+                    <input type="hidden" name="reason" value="Rejected by platform moderator" />
+                    <button type="submit" class="btn btn-sm btn-outline-warning text-dark">Reject</button>
+                  </form>
+                <% } %>
+                <% if (openReports.length > 0) { %>
+                  <form action="/admin/listings/<%= item._id %>/dismiss-reports?_method=PATCH" method="POST" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss Reports</button>
+                  </form>
+                <% } %>
+                <form action="/admin/listings/<%= item._id %>?_method=DELETE" method="POST" class="d-inline">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

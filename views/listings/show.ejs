@@ -3,12 +3,36 @@
 <%
   const displayPrice = typeof listing.price === "number" ? listing.price.toLocaleString("en-IN") : "N/A";
   const isOwnerUser = currUser && listing.owner && listing.owner._id.equals(currUser._id);
+  const isAdminUser = currUser && currUser.role === "admin";
   const todayIso = new Date().toISOString().split("T")[0];
-  const lat = listing.coordinates && typeof listing.coordinates.lat === "number" ? listing.coordinates.lat : 20.5937;
-  const lng = listing.coordinates && typeof listing.coordinates.lng === "number" ? listing.coordinates.lng : 78.9629;
+  const hasValidCoords =
+    listing.coordinates &&
+    typeof listing.coordinates.lat === "number" &&
+    Number.isFinite(listing.coordinates.lat) &&
+    typeof listing.coordinates.lng === "number" &&
+    Number.isFinite(listing.coordinates.lng);
+  const lat = hasValidCoords ? listing.coordinates.lat : null;
+  const lng = hasValidCoords ? listing.coordinates.lng : null;
 %>
 
 <div class="my-3">
+  <% if (listing.status && listing.status !== 'approved') { %>
+    <div class="alert <%= listing.status === 'pending' ? 'alert-warning' : 'alert-danger' %> rounded-4 border mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <strong>Moderation Status: <%= listing.status.toUpperCase() %></strong>
+          <% if (listing.status === 'pending') { %>
+            &mdash; This listing is awaiting administrator approval and is not yet visible in public search.
+          <% } else if (listing.status === 'rejected') { %>
+            &mdash; This listing was rejected<%= listing.rejectionReason ? `: ${listing.rejectionReason}` : '.' %>
+          <% } %>
+        </div>
+        <% if (isAdminUser) { %>
+          <a href="/admin/listings" class="btn btn-sm btn-dark">Review in Admin Panel</a>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
   <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
     <div>
       <span class="badge bg-light text-dark border mb-2"><%= listing.category || 'Trending' %></span>
@@ -33,6 +57,15 @@
           </button>
         </form>
       </div>
+    <% } else if (currUser && !isAdminUser) { %>
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        data-bs-toggle="modal"
+        data-bs-target="#reportListingModal"
+      >
+        <i class="fa-regular fa-flag me-1"></i>Report Listing
+      </button>
     <% } %>
   </div>
 
@@ -88,16 +121,32 @@
 
       <!-- Location Map -->
       <div class="bg-white p-4 rounded-4 border mb-4">
-        <h5 class="fw-bold mb-3">Where you'll be</h5>
-        <p class="text-muted small mb-2"><%= listing.location %>, <%= listing.country %></p>
-        <div
-          id="listingMap"
-          class="listing-map border"
-          data-lat="<%= lat %>"
-          data-lng="<%= lng %>"
-          data-title="<%= listing.title %>"
-          data-location="<%= listing.location %>, <%= listing.country %>"
-        ></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h5 class="fw-bold mb-0">Where you'll be</h5>
+          <% if (hasValidCoords) { %>
+            <span class="badge bg-light text-dark border font-monospace">
+              <i class="fa-solid fa-location-dot text-danger me-1"></i><%= lat.toFixed(4) %>, <%= lng.toFixed(4) %>
+            </span>
+          <% } %>
+        </div>
+        <p class="text-muted small mb-2">
+          <%= listing.formattedAddress || `${listing.location}, ${listing.country}` %>
+        </p>
+        <% if (hasValidCoords) { %>
+          <div
+            id="listingMap"
+            class="listing-map border"
+            data-lat="<%= lat %>"
+            data-lng="<%= lng %>"
+            data-title="<%= listing.title %>"
+            data-location="<%= listing.formattedAddress || `${listing.location}, ${listing.country}` %>"
+          ></div>
+        <% } else { %>
+          <div class="alert alert-light border small text-muted mb-0">
+            <i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>
+            Exact map coordinates are currently unavailable for this property location.
+          </div>
+        <% } %>
       </div>
 
       <!-- Reviews Section -->
@@ -229,6 +278,10 @@
           <div class="alert alert-light border small mb-0">
             You are the host of this property. Manage your incoming reservations in <a href="/bookings" class="text-danger fw-semibold">My Trips</a>.
           </div>
+        <% } else if (listing.status && listing.status !== 'approved') { %>
+          <div class="alert alert-warning border small mb-0">
+            This property is currently <%= listing.status %> and cannot be booked at this time.
+          </div>
         <% } else { %>
           <form
             id="bookingForm"
@@ -313,3 +366,39 @@
     </div>
   </div>
 </div>
+
+<% if (currUser && !isOwnerUser && !isAdminUser) { %>
+  <div class="modal fade" id="reportListingModal" tabindex="-1" aria-labelledby="reportListingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rounded-4">
+        <form action="/listings/<%= listing._id %>/report" method="POST" class="needs-validation" novalidate>
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold" id="reportListingModalLabel">Report Listing</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="reportReason" class="form-label small fw-semibold">Reason</label>
+              <select id="reportReason" name="report[reason]" class="form-select" required>
+                <option value="">Select a reason...</option>
+                <option value="Inaccurate location or photos">Inaccurate location or photos</option>
+                <option value="Suspicious or fraudulent listing">Suspicious or fraudulent listing</option>
+                <option value="Inappropriate or offensive content">Inappropriate or offensive content</option>
+                <option value="Safety or policy violation">Safety or policy violation</option>
+              </select>
+              <div class="invalid-feedback">Please select a reason for reporting.</div>
+            </div>
+            <div class="mb-0">
+              <label for="reportDetails" class="form-label small fw-semibold">Additional Details (optional)</label>
+              <textarea id="reportDetails" name="report[details]" rows="3" class="form-control" maxlength="500" placeholder="Share helpful context for administrators..."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-danger">Submit Report</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+<% } %>

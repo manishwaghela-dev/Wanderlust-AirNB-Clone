@@ -177,23 +177,208 @@
     });
   }
 
-  // 3. Interactive Leaflet Map (show.ejs)
+  // 3. Interactive Leaflet Map (show.ejs) — never render fake default coordinates
   const mapEl = document.getElementById("listingMap");
   if (mapEl && typeof window.L !== "undefined") {
-    const lat = Number.parseFloat(mapEl.dataset.lat) || 20.5937;
-    const lng = Number.parseFloat(mapEl.dataset.lng) || 78.9629;
-    const title = mapEl.dataset.title || "Property Location";
-    const loc = mapEl.dataset.location || "";
+    const lat = Number.parseFloat(mapEl.dataset.lat);
+    const lng = Number.parseFloat(mapEl.dataset.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      const title = mapEl.dataset.title || "Property Location";
+      const loc = mapEl.dataset.location || "";
 
-    const map = window.L.map(mapEl).setView([lat, lng], 11);
+      const map = window.L.map(mapEl).setView([lat, lng], 12);
+      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "&copy; OpenStreetMap contributors",
+      }).addTo(map);
+      window.L.marker([lat, lng])
+        .addTo(map)
+        .bindPopup(`<strong>${escapeHtml(title)}</strong><br>${escapeHtml(loc)}`)
+        .openPopup();
+    }
+  }
+
+  // 3b. Host Location Search & Interactive Map Picker (new.ejs & edit.ejs)
+  const pickerMapEl = document.getElementById("locationPickerMap");
+  if (pickerMapEl && typeof window.L !== "undefined") {
+    const searchInput = document.getElementById("locationSearchInput");
+    const searchBtn = document.getElementById("locationSearchBtn");
+    const confirmPinBtn = document.getElementById("confirmPinBtn");
+    const suggestionsBox = document.getElementById("locationSuggestions");
+    const errorBox = document.getElementById("locationSearchError");
+    const badgeEl = document.getElementById("locationVerifyBadge");
+    const locInput = document.getElementById("location");
+    const countryInput = document.getElementById("country");
+    const formattedInput = document.getElementById("formattedAddress");
+    const latInput = document.getElementById("coordLat");
+    const lngInput = document.getElementById("coordLng");
+    const verifiedInput = document.getElementById("locationVerified");
+
+    const initLat = Number.parseFloat(pickerMapEl.dataset.lat);
+    const initLng = Number.parseFloat(pickerMapEl.dataset.lng);
+    const hasInitial = Number.isFinite(initLat) && Number.isFinite(initLng);
+
+    const pickerMap = window.L.map(pickerMapEl).setView(
+      hasInitial ? [initLat, initLng] : [20.5937, 78.9629],
+      hasInitial ? 13 : 3
+    );
     window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
       attribution: "&copy; OpenStreetMap contributors",
-    }).addTo(map);
-    window.L.marker([lat, lng])
-      .addTo(map)
-      .bindPopup(`<strong>${escapeHtml(title)}</strong><br>${escapeHtml(loc)}`)
-      .openPopup();
+    }).addTo(pickerMap);
+
+    let marker = null;
+
+    function updateBadge(lat, lng) {
+      if (!badgeEl) return;
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        badgeEl.className = "badge bg-success";
+        badgeEl.textContent = `Pinned: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      } else {
+        badgeEl.className = "badge bg-secondary";
+        badgeEl.textContent = "Location not pinned yet";
+      }
+    }
+
+    function setMarker(lat, lng, popupLabel = "") {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      if (!marker) {
+        marker = window.L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
+        marker.on("dragend", async (ev) => {
+          const pos = ev.target.getLatLng();
+          await applyManualPin(pos.lat, pos.lng);
+        });
+      } else {
+        marker.setLatLng([lat, lng]);
+      }
+      pickerMap.setView([lat, lng], 13);
+      if (popupLabel) {
+        marker.bindPopup(escapeHtml(popupLabel)).openPopup();
+      }
+      if (latInput) latInput.value = String(lat);
+      if (lngInput) lngInput.value = String(lng);
+      if (verifiedInput) verifiedInput.value = "true";
+      updateBadge(lat, lng);
+    }
+
+    async function applyManualPin(lat, lng) {
+      setMarker(lat, lng);
+      try {
+        const res = await fetch(`/api/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (formattedInput && data.displayName) formattedInput.value = data.displayName;
+        if (locInput && !locInput.value.trim() && data.location) locInput.value = data.location;
+        if (countryInput && !countryInput.value.trim() && data.country) countryInput.value = data.country;
+        if (marker && data.displayName) {
+          marker.bindPopup(escapeHtml(data.displayName)).openPopup();
+        }
+      } catch {
+        // Coordinates remain valid even if reverse lookup fails
+      }
+    }
+
+    if (hasInitial) {
+      setMarker(initLat, initLng, formattedInput?.value || `${locInput?.value || ""}, ${countryInput?.value || ""}`);
+    }
+
+    pickerMap.on("click", async (e) => {
+      await applyManualPin(e.latlng.lat, e.latlng.lng);
+    });
+
+    function showSearchError(msg) {
+      if (!errorBox) return;
+      if (!msg) {
+        errorBox.classList.add("d-none");
+        errorBox.textContent = "";
+      } else {
+        errorBox.classList.remove("d-none");
+        errorBox.textContent = msg;
+      }
+    }
+
+    async function runLocationSearch(query, autoPickFirst = false) {
+      const q = String(query || "").trim();
+      showSearchError("");
+      if (suggestionsBox) suggestionsBox.classList.add("d-none");
+      if (q.length < 2) {
+        showSearchError("Please enter at least 2 characters to search a location.");
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Location search failed.");
+        const results = Array.isArray(data.results) ? data.results : [];
+
+        if (results.length === 0) {
+          showSearchError(`No matching location found for "${q}". Try another city name or click directly on the map.`);
+          return;
+        }
+
+        if (autoPickFirst) {
+          const first = results[0];
+          if (locInput && first.location) locInput.value = first.location;
+          if (countryInput && first.country) countryInput.value = first.country;
+          if (formattedInput) formattedInput.value = first.displayName;
+          if (searchInput) searchInput.value = first.displayName;
+          setMarker(first.lat, first.lng, first.displayName);
+          return;
+        }
+
+        if (suggestionsBox) {
+          suggestionsBox.innerHTML = results
+            .map(
+              (item, idx) => `
+              <button type="button" class="list-group-item list-group-item-action small py-2" data-idx="${idx}">
+                <div class="fw-semibold">${escapeHtml(item.displayName)}</div>
+                <div class="text-muted" style="font-size: 0.74rem;">
+                  Lat: ${Number(item.lat).toFixed(4)}, Lng: ${Number(item.lng).toFixed(4)} (${escapeHtml(item.source)})
+                </div>
+              </button>`
+            )
+            .join("");
+          suggestionsBox.classList.remove("d-none");
+
+          suggestionsBox.querySelectorAll("button[data-idx]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const picked = results[Number(btn.dataset.idx)];
+              if (!picked) return;
+              if (locInput) locInput.value = picked.location || locInput.value;
+              if (countryInput && picked.country) countryInput.value = picked.country;
+              if (formattedInput) formattedInput.value = picked.displayName;
+              if (searchInput) searchInput.value = picked.displayName;
+              setMarker(picked.lat, picked.lng, picked.displayName);
+              suggestionsBox.classList.add("d-none");
+            });
+          });
+        }
+      } catch (err) {
+        showSearchError(err.message || "Unable to search locations right now.");
+      }
+    }
+
+    searchBtn?.addEventListener("click", () => runLocationSearch(searchInput?.value || "", false));
+    searchInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runLocationSearch(searchInput.value, false);
+      }
+    });
+    confirmPinBtn?.addEventListener("click", () => {
+      const combined = [locInput?.value || "", countryInput?.value || ""].filter(Boolean).join(", ");
+      runLocationSearch(combined || searchInput?.value || "", true);
+    });
+
+    const resetCoordsOnManualEdit = () => {
+      if (latInput) latInput.value = "";
+      if (lngInput) lngInput.value = "";
+      if (verifiedInput) verifiedInput.value = "false";
+      updateBadge(NaN, NaN);
+    };
+    locInput?.addEventListener("input", resetCoordsOnManualEdit);
+    countryInput?.addEventListener("input", resetCoordsOnManualEdit);
   }
 
   // 4. Booking Live Price Calculator (show.ejs)

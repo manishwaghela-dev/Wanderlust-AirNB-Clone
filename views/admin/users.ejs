@@ -1,0 +1,95 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="my-4">
+  <%- include("./_nav.ejs", { title: "User Management", activeTab: "users" }) %>
+
+  <form action="/admin/users" method="GET" class="bg-white p-3 rounded-4 border shadow-sm mb-4 row g-2 align-items-center">
+    <div class="col-md-5">
+      <input
+        type="text"
+        name="q"
+        class="form-control form-control-sm"
+        placeholder="Search by username, email, or name..."
+        value="<%= filters.q || '' %>"
+      />
+    </div>
+    <div class="col-md-3">
+      <select name="role" class="form-select form-select-sm">
+        <option value="">All Roles</option>
+        <option value="guest" <%= filters.role === 'guest' ? 'selected' : '' %>>Guest</option>
+        <option value="host" <%= filters.role === 'host' ? 'selected' : '' %>>Host</option>
+        <option value="admin" <%= filters.role === 'admin' ? 'selected' : '' %>>Admin</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Status</option>
+        <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Active</option>
+        <option value="inactive" <%= filters.status === 'inactive' ? 'selected' : '' %>>Inactive</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-sm all-btn">Filter</button>
+    </div>
+  </form>
+
+  <div class="bg-white rounded-4 border shadow-sm p-3 table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Listings</th>
+          <th>Bookings</th>
+          <th>Status</th>
+          <th>Joined</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (users.length === 0) { %>
+          <tr>
+            <td colspan="8" class="text-center text-muted py-4">No users found matching your filters.</td>
+          </tr>
+        <% } %>
+        <% for (const u of users) { %>
+          <tr>
+            <td>
+              <div class="fw-semibold"><%= u.username %></div>
+              <% if (u.fullName) { %><div class="text-muted" style="font-size: 0.78rem;"><%= u.fullName %></div><% } %>
+            </td>
+            <td><%= u.email %></td>
+            <td>
+              <span class="badge <%= u.role === 'admin' ? 'bg-danger' : u.role === 'host' ? 'bg-dark' : 'bg-secondary' %> text-uppercase">
+                <%= u.role || 'guest' %>
+              </span>
+            </td>
+            <td><%= u.listingCount %></td>
+            <td><%= u.bookingCount %></td>
+            <td>
+              <span class="badge <%= u.isActive !== false ? 'bg-success' : 'bg-danger' %>">
+                <%= u.isActive !== false ? 'Active' : 'Deactivated' %>
+              </span>
+            </td>
+            <td class="text-muted"><%= u.createdAt ? new Date(u.createdAt).toLocaleDateString("en-IN") : '—' %></td>
+            <td class="text-end">
+              <% if (!currUser._id.equals(u._id)) { %>
+                <form action="/admin/users/<%= u._id %>/toggle-status?_method=PATCH" method="POST" class="d-inline">
+                  <button
+                    type="submit"
+                    class="btn btn-sm <%= u.isActive !== false ? 'btn-outline-danger' : 'btn-outline-success' %>"
+                  >
+                    <%= u.isActive !== false ? 'Deactivate' : 'Activate' %>
+                  </button>
+                </form>
+              <% } else { %>
+                <span class="text-muted fst-italic">Current Admin</span>
+              <% } %>
+            </td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

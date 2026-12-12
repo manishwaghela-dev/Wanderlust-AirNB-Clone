@@ -1,0 +1,94 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="my-4">
+  <%- include("./_nav.ejs", { title: "Bookings & Payment Monitoring", activeTab: "bookings" }) %>
+
+  <form action="/admin/bookings" method="GET" class="bg-white p-3 rounded-4 border shadow-sm mb-4 row g-2 align-items-center">
+    <div class="col-md-5">
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Booking Statuses</option>
+        <option value="confirmed" <%= filters.status === 'confirmed' ? 'selected' : '' %>>Confirmed</option>
+        <option value="pending" <%= filters.status === 'pending' ? 'selected' : '' %>>Pending</option>
+        <option value="payment_failed" <%= filters.status === 'payment_failed' ? 'selected' : '' %>>Payment Failed</option>
+        <option value="cancelled" <%= filters.status === 'cancelled' ? 'selected' : '' %>>Cancelled</option>
+      </select>
+    </div>
+    <div class="col-md-5">
+      <select name="paymentStatus" class="form-select form-select-sm">
+        <option value="">All Payment Statuses</option>
+        <option value="paid" <%= filters.paymentStatus === 'paid' ? 'selected' : '' %>>Paid</option>
+        <option value="pending" <%= filters.paymentStatus === 'pending' ? 'selected' : '' %>>Pending</option>
+        <option value="failed" <%= filters.paymentStatus === 'failed' ? 'selected' : '' %>>Failed</option>
+        <option value="cancelled" <%= filters.paymentStatus === 'cancelled' ? 'selected' : '' %>>Cancelled</option>
+        <option value="refunded" <%= filters.paymentStatus === 'refunded' ? 'selected' : '' %>>Refunded</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-sm all-btn">Filter</button>
+    </div>
+  </form>
+
+  <div class="bg-white rounded-4 border shadow-sm p-3 table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Property</th>
+          <th>Guest</th>
+          <th>Stay Dates</th>
+          <th>Total</th>
+          <th>Booking</th>
+          <th>Payment</th>
+          <th>Provider &amp; Transaction IDs</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (bookings.length === 0) { %>
+          <tr>
+            <td colspan="8" class="text-center text-muted py-4">No bookings match the selected filters.</td>
+          </tr>
+        <% } %>
+        <% for (const b of bookings) { %>
+          <tr>
+            <td class="fw-semibold"><%= b.listing ? b.listing.title : 'Deleted listing' %></td>
+            <td>
+              <div><%= b.guest ? b.guest.username : 'Unknown' %></div>
+              <% if (b.guest && b.guest.email) { %>
+                <div class="text-muted" style="font-size: 0.74rem;"><%= b.guest.email %></div>
+              <% } %>
+            </td>
+            <td>
+              <%= new Date(b.checkIn).toLocaleDateString("en-IN") %> - <%= new Date(b.checkOut).toLocaleDateString("en-IN") %>
+              <div class="text-muted" style="font-size: 0.74rem;"><%= b.nights %> nights &bull; <%= b.guests %> guests</div>
+            </td>
+            <td class="fw-semibold">&#8377; <%= Number(b.totalPrice || 0).toLocaleString("en-IN") %></td>
+            <td>
+              <span class="badge <%= b.status === 'confirmed' ? 'bg-success' : b.status === 'pending' ? 'bg-warning text-dark' : b.status === 'payment_failed' ? 'bg-danger' : 'bg-secondary' %> text-uppercase">
+                <%= b.status %>
+              </span>
+            </td>
+            <td>
+              <span class="badge <%= b.paymentStatus === 'paid' ? 'bg-success' : b.paymentStatus === 'refunded' ? 'bg-info text-dark' : b.paymentStatus === 'failed' ? 'bg-danger' : 'bg-secondary' %> text-uppercase">
+                <%= b.paymentStatus %>
+              </span>
+            </td>
+            <td style="font-size: 0.75rem;">
+              <div><span class="badge bg-light text-dark border"><%= b.paymentProvider || 'sandbox' %></span></div>
+              <% if (b.razorpayOrderId) { %><div class="font-monospace text-muted">Ord: <%= b.razorpayOrderId %></div><% } %>
+              <% if (b.razorpayPaymentId) { %><div class="font-monospace text-success">Pay: <%= b.razorpayPaymentId %></div><% } %>
+            </td>
+            <td class="text-end">
+              <% if (b.status === 'confirmed' || b.status === 'pending') { %>
+                <form action="/admin/bookings/<%= b._id %>/cancel?_method=PATCH" method="POST" class="d-inline">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                </form>
+              <% } else { %>
+                <span class="text-muted">—</span>
+              <% } %>
+            </td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

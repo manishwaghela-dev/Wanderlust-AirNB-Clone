@@ -1,0 +1,60 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="row justify-content-center my-5">
+  <div class="col-lg-8">
+    <div class="bg-white p-4 p-md-5 rounded-4 border shadow-sm">
+      <div class="text-center mb-4">
+        <div class="display-5 text-success mb-2"><i class="fa-solid fa-circle-check"></i></div>
+        <span class="badge bg-success-subtle text-success border border-success-subtle mb-2">Payment Verified</span>
+        <h2 class="fw-bold mb-1">Booking Confirmed!</h2>
+        <p class="text-muted small mb-0">
+          Your stay at <strong><%= booking.listing ? booking.listing.title : 'WanderLust Property' %></strong> is officially reserved.
+        </p>
+      </div>
+
+      <div class="border rounded-4 p-4 bg-light mb-4">
+        <div class="row g-3 small">
+          <div class="col-sm-6">
+            <div class="text-muted">Booking Reference</div>
+            <div class="fw-bold font-monospace"><%= booking._id %></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted">Payment Mode</div>
+            <div class="fw-semibold text-uppercase"><%= booking.paymentProvider %></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted">Razorpay Order ID</div>
+            <div class="font-monospace"><%= booking.razorpayOrderId || '—' %></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted">Payment Transaction ID</div>
+            <div class="font-monospace text-success fw-semibold"><%= booking.razorpayPaymentId || '—' %></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted">Check-in</div>
+            <div class="fw-semibold"><%= new Date(booking.checkIn).toLocaleDateString("en-IN", { dateStyle: "medium" }) %></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted">Check-out</div>
+            <div class="fw-semibold"><%= new Date(booking.checkOut).toLocaleDateString("en-IN", { dateStyle: "medium" }) %></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted">Stay Duration &amp; Guests</div>
+            <div class="fw-semibold"><%= booking.nights %> <%= booking.nights === 1 ? 'night' : 'nights' %> &bull; <%= booking.guests %> <%= booking.guests === 1 ? 'guest' : 'guests' %></div>
+          </div>
+          <div class="col-sm-6">
+            <div class="text-muted">Amount Paid</div>
+            <div class="fw-bold fs-6 text-dark">&#8377; <%= Number(booking.totalPrice || 0).toLocaleString("en-IN") %> (<%= booking.currency || 'INR' %>)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a href="/bookings" class="btn all-btn px-4">View My Trips</a>
+        <% if (booking.listing) { %>
+          <a href="/listings/<%= booking.listing._id %>" class="btn btn-outline-dark">Back to Property</a>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

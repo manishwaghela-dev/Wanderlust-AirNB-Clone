@@ -3,9 +3,17 @@ const router = express.Router();
 const wrapAsync = require("../utils/wrapAsync.js");
 const Listing = require("../models/listing.js");
 const Booking = require("../models/booking.js");
+const User = require("../models/user.js");
+const ExpressError = require("../utils/ExpressError.js");
 const { LISTING_CATEGORIES } = require("../schema.js");
-const { isLoggedIn, isOwner, validateListing, upload } = require("../middleware.js");
-const { resolveCoordinates } = require("../utils/geocode.js");
+const {
+  isLoggedIn,
+  isOwner,
+  validateListing,
+  validateReport,
+  upload,
+} = require("../middleware.js");
+const { resolveCoordinates, isValidCoordinates } = require("../utils/geocode.js");
 
 function parseAmenities(rawAmenities) {
   if (Array.isArray(rawAmenities)) {
@@ -32,7 +40,7 @@ router.get(
       page = "1",
     } = req.query;
 
-    const filter = {};
+    const filter = { status: "approved" };
     const trimmedQ = String(q).trim();
     if (trimmedQ) {
       const safe = trimmedQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -96,6 +104,13 @@ router.get(
       return res.redirect("/listings");
     }
 
+    const isOwnerUser = req.user && listing.owner && listing.owner._id.equals(req.user._id);
+    const isAdminUser = req.user && req.user.role === "admin";
+    if (listing.status !== "approved" && !isOwnerUser && !isAdminUser) {
+      req.flash("error", "This listing is currently unavailable or awaiting approval.");
+      return res.redirect("/listings");
+    }
+
     const upcomingBookings = await Booking.find({
       listing: listing._id,
       status: "confirmed",
@@ -135,13 +150,49 @@ router.post(
       listingData.image = { url: "", filename: "listingimage" };
     }
 
-    listingData.coordinates = await resolveCoordinates(listingData.location, listingData.country);
+    const submittedCoords = listingData.coordinates;
+    const parsedLat = submittedCoords && submittedCoords.lat !== "" && submittedCoords.lat != null
+      ? Number(submittedCoords.lat)
+      : NaN;
+    const parsedLng = submittedCoords && submittedCoords.lng !== "" && submittedCoords.lng != null
+      ? Number(submittedCoords.lng)
+      : NaN;
+
+    if (isValidCoordinates(parsedLat, parsedLng)) {
+      listingData.coordinates = { lat: parsedLat, lng: parsedLng };
+      listingData.locationVerified = true;
+      listingData.formattedAddress =
+        (listingData.formattedAddress || "").trim() ||
+        `${listingData.location}, ${listingData.country}`;
+    } else {
+      const resolved = await resolveCoordinates(listingData.location, listingData.country);
+      if (!resolved || !isValidCoordinates(resolved.lat, resolved.lng)) {
+        throw new ExpressError(
+          400,
+          `Could not verify accurate coordinates for "${listingData.location}, ${listingData.country}". Please use Location Search or click on the map to pin the property location.`
+        );
+      }
+      listingData.coordinates = { lat: resolved.lat, lng: resolved.lng };
+      listingData.formattedAddress =
+        (listingData.formattedAddress || "").trim() || resolved.formattedAddress;
+      listingData.locationVerified = true;
+    }
 
     const newListing = new Listing(listingData);
     newListing.owner = req.user._id;
+    newListing.status = req.user.role === "admin" ? "approved" : "pending";
     await newListing.save();
 
-    req.flash("success", "New listing created successfully!");
+    if (req.user.role === "guest") {
+      await User.findByIdAndUpdate(req.user._id, { role: "host" });
+    }
+
+    req.flash(
+      "success",
+      newListing.status === "approved"
+        ? "New listing created and published!"
+        : "New listing created and submitted for admin approval!"
+    );
     res.redirect(`/listings/${newListing._id}`);
   })
 );
@@ -189,18 +240,81 @@ router.put(
       updatedData.image = existing.image;
     }
 
-    if (
+    const submittedCoords = updatedData.coordinates;
+    const parsedLat = submittedCoords && submittedCoords.lat !== "" && submittedCoords.lat != null
+      ? Number(submittedCoords.lat)
+      : NaN;
+    const parsedLng = submittedCoords && submittedCoords.lng !== "" && submittedCoords.lng != null
+      ? Number(submittedCoords.lng)
+      : NaN;
+
+    const locationChanged =
       updatedData.location !== existing.location ||
-      updatedData.country !== existing.country
-    ) {
-      updatedData.coordinates = await resolveCoordinates(
-        updatedData.location,
-        updatedData.country
-      );
+      updatedData.country !== existing.country;
+
+    if (isValidCoordinates(parsedLat, parsedLng)) {
+      updatedData.coordinates = { lat: parsedLat, lng: parsedLng };
+      updatedData.locationVerified = true;
+      updatedData.formattedAddress =
+        (updatedData.formattedAddress || "").trim() ||
+        `${updatedData.location}, ${updatedData.country}`;
+    } else if (locationChanged || !existing.coordinates || !isValidCoordinates(existing.coordinates.lat, existing.coordinates.lng)) {
+      const resolved = await resolveCoordinates(updatedData.location, updatedData.country);
+      if (!resolved || !isValidCoordinates(resolved.lat, resolved.lng)) {
+        throw new ExpressError(
+          400,
+          `Could not verify accurate coordinates for "${updatedData.location}, ${updatedData.country}". Please search or pin the location on the map.`
+        );
+      }
+      updatedData.coordinates = { lat: resolved.lat, lng: resolved.lng };
+      updatedData.formattedAddress =
+        (updatedData.formattedAddress || "").trim() || resolved.formattedAddress;
+      updatedData.locationVerified = true;
+    } else {
+      updatedData.coordinates = existing.coordinates;
     }
 
     await Listing.findByIdAndUpdate(id, updatedData, { runValidators: true });
     req.flash("success", "Listing updated successfully!");
+    res.redirect(`/listings/${id}`);
+  })
+);
+
+// Report inappropriate listing
+router.post(
+  "/:id/report",
+  isLoggedIn,
+  validateReport,
+  wrapAsync(async (req, res) => {
+    const { id } = req.params;
+    const listing = await Listing.findById(id);
+    if (!listing) {
+      req.flash("error", "Listing not found.");
+      return res.redirect("/listings");
+    }
+    if (listing.owner && listing.owner.equals(req.user._id)) {
+      req.flash("error", "You cannot report your own listing.");
+      return res.redirect(`/listings/${id}`);
+    }
+
+    const alreadyReported = (listing.reports || []).some(
+      (r) => r.reporter && r.reporter.equals(req.user._id) && r.status === "open"
+    );
+    if (alreadyReported) {
+      req.flash("error", "You have already submitted an open report for this listing.");
+      return res.redirect(`/listings/${id}`);
+    }
+
+    listing.reports.push({
+      reporter: req.user._id,
+      reason: req.body.report.reason,
+      details: req.body.report.details || "",
+      status: "open",
+    });
+    listing.isReported = true;
+    await listing.save();
+
+    req.flash("success", "Thank you. This listing has been reported to administrators for review.");
     res.redirect(`/listings/${id}`);
   })
 );

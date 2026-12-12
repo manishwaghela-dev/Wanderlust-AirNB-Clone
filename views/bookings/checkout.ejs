@@ -1,0 +1,202 @@
+<% layout("/layouts/boilerplate") %>
+
+<div class="my-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <span class="badge bg-warning text-dark mb-1">Step 2 of 2 &bull; Payment Required</span>
+      <h2 class="fw-bold mb-0">Complete Your Reservation</h2>
+    </div>
+    <a href="/listings/<%= booking.listing._id %>" class="btn btn-sm btn-outline-secondary">
+      <i class="fa-solid fa-arrow-left me-1"></i>Back to Listing
+    </a>
+  </div>
+
+  <% if (booking.failureReason) { %>
+    <div class="alert alert-danger rounded-4 border mb-4">
+      <i class="fa-solid fa-circle-exclamation me-2"></i>
+      <strong>Previous attempt failed:</strong> <%= booking.failureReason %>
+    </div>
+  <% } %>
+
+  <div class="row g-4">
+    <!-- Left: Stay & Price Breakdown -->
+    <div class="col-lg-5">
+      <div class="bg-white p-4 rounded-4 border shadow-sm h-100">
+        <div class="d-flex gap-3 mb-3 pb-3 border-bottom">
+          <img
+            src="<%= booking.listing.image && booking.listing.image.url ? booking.listing.image.url : '' %>"
+            alt="<%= booking.listing.title %>"
+            class="rounded-3 object-fit-cover"
+            style="width: 96px; height: 80px;"
+          />
+          <div>
+            <span class="badge bg-light text-dark border mb-1"><%= booking.listing.category || 'Stay' %></span>
+            <h5 class="fw-bold mb-1"><%= booking.listing.title %></h5>
+            <div class="small text-muted">
+              <i class="fa-solid fa-location-dot text-danger me-1"></i><%= booking.listing.location %>, <%= booking.listing.country %>
+            </div>
+          </div>
+        </div>
+
+        <h6 class="fw-bold mb-2">Trip Details</h6>
+        <div class="small mb-3">
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Check-in</span>
+            <strong><%= new Date(booking.checkIn).toLocaleDateString("en-IN", { dateStyle: "medium" }) %></strong>
+          </div>
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Check-out</span>
+            <strong><%= new Date(booking.checkOut).toLocaleDateString("en-IN", { dateStyle: "medium" }) %></strong>
+          </div>
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Guests</span>
+            <strong><%= booking.guests %> <%= booking.guests === 1 ? 'guest' : 'guests' %></strong>
+          </div>
+        </div>
+
+        <hr />
+        <h6 class="fw-bold mb-2">Price Details</h6>
+        <div class="small">
+          <div class="d-flex justify-content-between py-1">
+            <span>&#8377; <%= Number(booking.pricePerNight).toLocaleString("en-IN") %> &times; <%= booking.nights %> <%= booking.nights === 1 ? 'night' : 'nights' %></span>
+            <span>&#8377; <%= Number(booking.totalPrice).toLocaleString("en-IN") %></span>
+          </div>
+          <div class="d-flex justify-content-between py-1 text-muted">
+            <span>Taxes &amp; platform fee</span>
+            <span>Included</span>
+          </div>
+          <div class="d-flex justify-content-between border-top mt-2 pt-2 fw-bold fs-5">
+            <span>Total Payable</span>
+            <span class="text-danger">&#8377; <%= Number(booking.totalPrice).toLocaleString("en-IN") %></span>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-2 border-top small text-muted">
+          <div>Order ID: <span class="font-monospace"><%= booking.razorpayOrderId %></span></div>
+          <div>Booking Status: <span class="badge bg-warning text-dark text-uppercase"><%= booking.status %></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Razorpay Test / Sandbox Payment Interface -->
+    <div class="col-lg-7">
+      <div class="bg-white p-4 rounded-4 border shadow-sm">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h5 class="fw-bold mb-0">
+            <i class="fa-solid fa-shield-halved text-success me-2"></i>Secure Payment Checkout
+          </h5>
+          <span class="badge <%= isLiveRazorpay ? 'bg-primary' : 'bg-info text-dark' %>">
+            <%= isLiveRazorpay ? 'Razorpay Test Mode' : 'Razorpay Sandbox Simulator' %>
+          </span>
+        </div>
+
+        <% if (isLiveRazorpay) { %>
+          <p class="small text-muted mb-4">
+            Click below to open the Razorpay Test Checkout modal. Payment signatures are verified on the server using HMAC-SHA256 before confirming your stay.
+          </p>
+          <div class="d-grid gap-2">
+            <button id="rzpPayBtn" type="button" class="btn all-btn py-2 fw-semibold">
+              <i class="fa-solid fa-lock me-1"></i>Pay &#8377; <%= Number(booking.totalPrice).toLocaleString("en-IN") %> with Razorpay
+            </button>
+            <form action="/bookings/<%= booking._id %>/payment-cancelled" method="POST" class="d-grid">
+              <button type="submit" class="btn btn-outline-secondary btn-sm">Cancel Checkout</button>
+            </form>
+          </div>
+
+          <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+          <script>
+            (() => {
+              const payBtn = document.getElementById("rzpPayBtn");
+              if (!payBtn || typeof Razorpay === "undefined") return;
+              payBtn.addEventListener("click", () => {
+                const options = {
+                  key: "<%= razorpayKeyId %>",
+                  amount: <%= booking.amountPaise %>,
+                  currency: "<%= booking.currency || 'INR' %>",
+                  name: "WanderLust Stays",
+                  description: "<%= booking.listing.title.replace(/"/g, '') %>",
+                  order_id: "<%= booking.razorpayOrderId %>",
+                  prefill: {
+                    name: "<%= (booking.guest.fullName || booking.guest.username || '').replace(/"/g, '') %>",
+                    email: "<%= (booking.guest.email || '').replace(/"/g, '') %>",
+                    contact: "<%= (booking.guest.phone || '').replace(/"/g, '') %>",
+                  },
+                  theme: { color: "#fe424d" },
+                  handler: async (response) => {
+                    const res = await fetch("/bookings/<%= booking._id %>/verify-payment", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json", Accept: "application/json" },
+                      body: JSON.stringify(response),
+                    });
+                    const data = await res.json();
+                    window.location.href = data.redirectUrl || "/bookings/<%= booking._id %>/confirmation";
+                  },
+                  modal: {
+                    ondismiss: async () => {
+                      await fetch("/bookings/<%= booking._id %>/payment-cancelled", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({}),
+                      });
+                      window.location.href = "/bookings";
+                    },
+                  },
+                };
+                const rzp = new Razorpay(options);
+                rzp.on("payment.failed", async (resp) => {
+                  await fetch("/bookings/<%= booking._id %>/payment-failed", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ reason: resp?.error?.description || "Razorpay test payment failed" }),
+                  });
+                  window.location.reload();
+                });
+                rzp.open();
+              });
+            })();
+          </script>
+        <% } else { %>
+          <div class="alert alert-light border small mb-3">
+            <strong>Sandbox Test Environment:</strong> Live Razorpay API keys (<code>RAZORPAY_KEY_ID</code> / <code>RAZORPAY_KEY_SECRET</code>) are not configured in <code>.env</code>, so the local Razorpay-compatible sandbox simulator is active. Success executes server-side HMAC-SHA256 signature verification before confirming your booking.
+          </div>
+
+          <div class="border rounded-4 p-3 bg-light mb-4">
+            <div class="small fw-semibold mb-2">Test Payment Method</div>
+            <div class="btn-group btn-group-sm mb-3" role="group">
+              <input type="radio" class="btn-check" name="simMethod" id="simUpi" checked>
+              <label class="btn btn-outline-dark" for="simUpi"><i class="fa-solid fa-mobile-screen me-1"></i>UPI (Test)</label>
+              <input type="radio" class="btn-check" name="simMethod" id="simCard">
+              <label class="btn btn-outline-dark" for="simCard"><i class="fa-regular fa-credit-card me-1"></i>Card (Test)</label>
+              <input type="radio" class="btn-check" name="simMethod" id="simNet">
+              <label class="btn btn-outline-dark" for="simNet"><i class="fa-solid fa-building-columns me-1"></i>NetBanking</label>
+            </div>
+            <div class="small text-muted">
+              Test Reference: <code>success@razorpay</code> &bull; Amount: <strong>&#8377; <%= Number(booking.totalPrice).toLocaleString("en-IN") %></strong>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <form action="/bookings/<%= booking._id %>/sandbox-pay" method="POST" class="flex-grow-1 d-grid">
+              <input type="hidden" name="outcome" value="success" />
+              <button type="submit" class="btn all-btn py-2 fw-semibold">
+                <i class="fa-solid fa-circle-check me-1"></i>Pay &#8377; <%= Number(booking.totalPrice).toLocaleString("en-IN") %> (Simulate Success)
+              </button>
+            </form>
+
+            <form action="/bookings/<%= booking._id %>/sandbox-pay" method="POST">
+              <input type="hidden" name="outcome" value="fail" />
+              <button type="submit" class="btn btn-outline-danger py-2">
+                <i class="fa-solid fa-circle-xmark me-1"></i>Simulate Failure
+              </button>
+            </form>
+
+            <form action="/bookings/<%= booking._id %>/sandbox-pay" method="POST">
+              <input type="hidden" name="outcome" value="cancel" />
+              <button type="submit" class="btn btn-outline-secondary py-2">Cancel Payment</button>
+            </form>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

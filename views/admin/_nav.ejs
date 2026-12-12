@@ -1,0 +1,22 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+  <div>
+    <span class="badge bg-danger-subtle text-danger border border-danger-subtle mb-1">
+      <i class="fa-solid fa-shield-halved me-1"></i>Administrator Console
+    </span>
+    <h2 class="fw-bold mb-0"><%= title %></h2>
+  </div>
+  <div class="btn-group flex-wrap" role="group" aria-label="Admin sections">
+    <a href="/admin" class="btn btn-sm <%= activeTab === 'overview' ? 'all-btn' : 'btn-outline-secondary' %>">
+      <i class="fa-solid fa-gauge-high me-1"></i>Overview
+    </a>
+    <a href="/admin/users" class="btn btn-sm <%= activeTab === 'users' ? 'all-btn' : 'btn-outline-secondary' %>">
+      <i class="fa-solid fa-users me-1"></i>Users
+    </a>
+    <a href="/admin/listings" class="btn btn-sm <%= activeTab === 'listings' ? 'all-btn' : 'btn-outline-secondary' %>">
+      <i class="fa-solid fa-building me-1"></i>Listings &amp; Reports
+    </a>
+    <a href="/admin/bookings" class="btn btn-sm <%= activeTab === 'bookings' ? 'all-btn' : 'btn-outline-secondary' %>">
+      <i class="fa-solid fa-credit-card me-1"></i>Bookings &amp; Payments
+    </a>
+  </div>
+</div>

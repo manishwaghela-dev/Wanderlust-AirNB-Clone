@@ -22,7 +22,14 @@
         <a class="nav-link <%= currentPath === '/listings' ? 'active fw-semibold' : '' %>" href="/listings">Explore</a>
         <a class="nav-link <%= currentPath === '/listings/new' ? 'active fw-semibold' : '' %>" href="/listings/new">Host your stay</a>
         <% if (currUser) { %>
-          <a class="nav-link <%= currentPath === '/bookings' ? 'active fw-semibold' : '' %>" href="/bookings">My Trips</a>
+          <a class="nav-link <%= currentPath === '/bookings' ? 'active fw-semibold' : '' %>" href="/bookings">
+            <%= currUser.role === 'host' ? 'Host & Trips' : 'My Trips' %>
+          </a>
+          <% if (currUser.role === 'admin') { %>
+            <a class="nav-link <%= currentPath.startsWith('/admin') ? 'active fw-semibold' : '' %>" href="/admin">
+              <i class="fa-solid fa-shield-halved me-1 text-danger"></i>Admin Panel
+            </a>
+          <% } %>
         <% } %>
       </div>
 
@@ -45,8 +52,12 @@
           <a class="nav-link fw-semibold" href="/signup">Sign up</a>
           <a class="btn btn-outline-dark rounded-pill px-3 btn-sm" href="/login">Log in</a>
         <% } else { %>
-          <span class="nav-text small text-muted me-1">
-            <i class="fa-regular fa-circle-user me-1"></i><%= currUser.username %>
+          <span class="nav-text small text-muted me-1 d-inline-flex align-items-center gap-1">
+            <i class="fa-regular fa-circle-user"></i>
+            <span><%= currUser.username %></span>
+            <span class="badge rounded-pill <%= currUser.role === 'admin' ? 'bg-danger' : currUser.role === 'host' ? 'bg-dark' : 'bg-secondary' %>" style="font-size: 0.65rem; text-transform: uppercase;">
+              <%= currUser.role || 'guest' %>
+            </span>
           </span>
           <form action="/logout" method="POST" class="d-inline">
             <button type="submit" class="btn btn-outline-secondary rounded-pill px-3 btn-sm">Log out</button>

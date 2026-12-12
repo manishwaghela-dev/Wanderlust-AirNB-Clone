@@ -40,7 +40,7 @@ router.post(
     }
 
     const parsed = await parseSmartSearchQuery(query);
-    const filter = {};
+    const filter = { status: "approved" };
 
     if (parsed.category) {
       filter.category = parsed.category;
@@ -66,7 +66,7 @@ router.post(
     let matches = await Listing.find(filter).limit(12).lean();
     if (matches.length === 0 && parsed.category) {
       // Relax keyword constraints if category matched
-      const relaxed = { category: parsed.category };
+      const relaxed = { status: "approved", category: parsed.category };
       if (parsed.maxPrice) relaxed.price = { $lte: parsed.maxPrice };
       matches = await Listing.find(relaxed).limit(12).lean();
     }

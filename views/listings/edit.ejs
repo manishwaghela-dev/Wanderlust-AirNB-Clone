@@ -127,33 +127,7 @@
         </div>
       </div>
 
-      <div class="row">
-        <div class="mb-3 col-md-6">
-          <label for="location" class="form-label fw-semibold">Location</label>
-          <input
-            id="location"
-            class="form-control"
-            name="listing[location]"
-            type="text"
-            value="<%= listing.location %>"
-            required
-          />
-          <div class="invalid-feedback">Location should be valid.</div>
-        </div>
-
-        <div class="mb-3 col-md-6">
-          <label for="country" class="form-label fw-semibold">Country</label>
-          <input
-            id="country"
-            class="form-control"
-            name="listing[country]"
-            type="text"
-            value="<%= listing.country %>"
-            required
-          />
-          <div class="invalid-feedback">Country name should be valid.</div>
-        </div>
-      </div>
+      <%- include("./_locationPicker.ejs", { existingListing: listing }) %>
 
       <div class="mb-4">
         <label for="amenities" class="form-label fw-semibold">Amenities (comma-separated)</label>

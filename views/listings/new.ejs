@@ -128,33 +128,7 @@
         </div>
       </div>
 
-      <div class="row">
-        <div class="mb-3 col-md-6">
-          <label for="location" class="form-label fw-semibold">City / Location</label>
-          <input
-            id="location"
-            name="listing[location]"
-            type="text"
-            placeholder="Udaipur, Rajasthan"
-            class="form-control"
-            required
-          />
-          <div class="invalid-feedback">Location is required.</div>
-        </div>
-
-        <div class="mb-3 col-md-6">
-          <label for="country" class="form-label fw-semibold">Country</label>
-          <input
-            id="country"
-            name="listing[country]"
-            type="text"
-            placeholder="India"
-            class="form-control"
-            required
-          />
-          <div class="invalid-feedback">Country is required.</div>
-        </div>
-      </div>
+      <%- include("./_locationPicker.ejs", { existingListing: null }) %>
 
       <div class="mb-4">
         <label for="amenities" class="form-label fw-semibold">Amenities (comma-separated)</label>

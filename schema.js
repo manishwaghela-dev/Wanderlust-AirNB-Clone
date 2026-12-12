@@ -50,6 +50,19 @@ module.exports.listingSchema = joi.object({
       url: joi.string().custom(imageUrlValidator).allow("", null).optional(),
       filename: joi.string().allow("", null).optional(),
     }).optional(),
+    coordinates: joi.object({
+      lat: joi.number().min(-90).max(90).allow("", null).optional(),
+      lng: joi.number().min(-180).max(180).allow("", null).optional(),
+    }).optional(),
+    formattedAddress: joi.string().trim().max(250).allow("", null).optional(),
+    locationVerified: joi.alternatives().try(joi.boolean(), joi.string().valid("true", "false")).optional(),
+  }).required(),
+});
+
+module.exports.reportSchema = joi.object({
+  report: joi.object({
+    reason: joi.string().trim().min(3).max(120).required(),
+    details: joi.string().trim().max(500).allow("", null).optional(),
   }).required(),
 });
 

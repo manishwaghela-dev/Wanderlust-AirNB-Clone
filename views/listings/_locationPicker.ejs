@@ -1,0 +1,93 @@
+<%
+  const hasCoords =
+    typeof existingListing !== "undefined" &&
+    existingListing &&
+    existingListing.coordinates &&
+    typeof existingListing.coordinates.lat === "number" &&
+    typeof existingListing.coordinates.lng === "number";
+  const initLat = hasCoords ? existingListing.coordinates.lat : "";
+  const initLng = hasCoords ? existingListing.coordinates.lng : "";
+  const initLocation = typeof existingListing !== "undefined" && existingListing ? existingListing.location : "";
+  const initCountry = typeof existingListing !== "undefined" && existingListing ? existingListing.country : "";
+  const initAddress =
+    typeof existingListing !== "undefined" && existingListing && existingListing.formattedAddress
+      ? existingListing.formattedAddress
+      : "";
+%>
+
+<div class="border rounded-4 p-3 mb-3 bg-light">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <label for="locationSearchInput" class="form-label fw-semibold mb-0">
+      <i class="fa-solid fa-map-location-dot text-danger me-1"></i>Search &amp; Confirm Property Location
+    </label>
+    <span id="locationVerifyBadge" class="badge <%= hasCoords ? 'bg-success' : 'bg-secondary' %>">
+      <%= hasCoords ? `Pinned: ${Number(initLat).toFixed(4)}, ${Number(initLng).toFixed(4)}` : 'Location not pinned yet' %>
+    </span>
+  </div>
+
+  <div class="input-group input-group-sm mb-2">
+    <input
+      id="locationSearchInput"
+      type="text"
+      class="form-control"
+      placeholder="Search city, neighborhood, or landmark (e.g., Udaipur, Goa, Lonavala, Paris)..."
+      value="<%= initAddress || (initLocation && initCountry ? `${initLocation}, ${initCountry}` : '') %>"
+      autocomplete="off"
+    />
+    <button id="locationSearchBtn" type="button" class="btn all-btn">
+      <i class="fa-solid fa-magnifying-glass me-1"></i>Find Location
+    </button>
+  </div>
+
+  <div id="locationSuggestions" class="list-group mb-2 d-none shadow-sm"></div>
+  <div id="locationSearchError" class="small text-danger mb-2 d-none"></div>
+
+  <div class="row">
+    <div class="mb-2 col-md-6">
+      <label for="location" class="form-label small fw-semibold">City / Location</label>
+      <input
+        id="location"
+        name="listing[location]"
+        type="text"
+        placeholder="Udaipur"
+        value="<%= initLocation %>"
+        class="form-control form-control-sm"
+        required
+      />
+      <div class="invalid-feedback">Location is required.</div>
+    </div>
+
+    <div class="mb-2 col-md-6">
+      <label for="country" class="form-label small fw-semibold">Country</label>
+      <input
+        id="country"
+        name="listing[country]"
+        type="text"
+        placeholder="India"
+        value="<%= initCountry %>"
+        class="form-control form-control-sm"
+        required
+      />
+      <div class="invalid-feedback">Country is required.</div>
+    </div>
+  </div>
+
+  <input id="formattedAddress" name="listing[formattedAddress]" type="hidden" value="<%= initAddress %>" />
+  <input id="coordLat" name="listing[coordinates][lat]" type="hidden" value="<%= initLat %>" />
+  <input id="coordLng" name="listing[coordinates][lng]" type="hidden" value="<%= initLng %>" />
+  <input id="locationVerified" name="listing[locationVerified]" type="hidden" value="<%= hasCoords ? 'true' : 'false' %>" />
+
+  <div
+    id="locationPickerMap"
+    class="listing-map border mt-2"
+    style="height: 260px;"
+    data-lat="<%= initLat %>"
+    data-lng="<%= initLng %>"
+  ></div>
+  <div class="d-flex justify-content-between align-items-center mt-2 small text-muted flex-wrap gap-2">
+    <span>Search above or click / drag the pin on the map to confirm exact coordinates.</span>
+    <button id="confirmPinBtn" type="button" class="btn btn-outline-dark btn-sm">
+      <i class="fa-solid fa-location-crosshairs me-1"></i>Verify Current City on Map
+    </button>
+  </div>
+</div>

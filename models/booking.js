@@ -45,8 +45,62 @@ const bookingSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["confirmed", "cancelled"],
-      default: "confirmed",
+      enum: ["pending", "confirmed", "payment_failed", "cancelled"],
+      default: "pending",
+      index: true,
+    },
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid", "failed", "cancelled", "refunded"],
+      default: "pending",
+      index: true,
+    },
+    paymentProvider: {
+      type: String,
+      enum: ["razorpay_test", "sandbox_simulator"],
+      default: "sandbox_simulator",
+    },
+    razorpayOrderId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    razorpayPaymentId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    razorpaySignature: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    currency: {
+      type: String,
+      default: "INR",
+    },
+    amountPaise: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    paidAt: {
+      type: Date,
+      default: null,
+    },
+    failureReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
+      default: "",
     },
   },
   { timestamps: true }

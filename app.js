@@ -24,6 +24,8 @@ const reviewRouter = require("./routes/review.js");
 const userRouter = require("./routes/user.js");
 const bookingRouter = require("./routes/booking.js");
 const aiRouter = require("./routes/ai.js");
+const adminRouter = require("./routes/admin.js");
+const geocodeRouter = require("./routes/geocode.js");
 const { isGeminiConfigured } = require("./services/geminiService.js");
 
 const DEFAULT_MONGO_URL = "mongodb://127.0.0.1:27017/wanderlust";
@@ -63,6 +65,7 @@ function createApp(options = {}) {
             "'unsafe-inline'",
             "https://cdn.jsdelivr.net",
             "https://unpkg.com",
+            "https://checkout.razorpay.com",
           ],
           styleSrc: [
             "'self'",
@@ -78,7 +81,13 @@ function createApp(options = {}) {
             "https://fonts.gstatic.com",
           ],
           imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
-          connectSrc: ["'self'", "https://nominatim.openstreetmap.org"],
+          frameSrc: ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"],
+          connectSrc: [
+            "'self'",
+            "https://nominatim.openstreetmap.org",
+            "https://api.razorpay.com",
+            "https://lumberjack.razorpay.com",
+          ],
         },
       },
       crossOriginEmbedderPolicy: false,
@@ -133,6 +142,13 @@ function createApp(options = {}) {
   app.use("/signup", authLimiter);
 
   app.use((req, res, next) => {
+    if (req.user && req.user.isActive === false) {
+      return req.logout((err) => {
+        if (err) return next(err);
+        req.flash("error", "Your account has been deactivated by an administrator.");
+        return res.redirect("/login");
+      });
+    }
     res.locals.success = req.flash("success");
     res.locals.error = req.flash("error");
     res.locals.currUser = req.user || null;
@@ -163,11 +179,13 @@ function createApp(options = {}) {
   });
 
   // Feature routers
+  app.use("/admin", adminRouter);
   app.use("/listings", listingRouter);
   app.use("/listings/:id/reviews", reviewRouter);
   app.use("/", userRouter);
   app.use("/", bookingRouter);
   app.use("/api/ai", aiRouter);
+  app.use("/api/geocode", geocodeRouter);
 
   // 404 catch-all
   app.use((req, res, next) => {

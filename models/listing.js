@@ -69,9 +69,64 @@ const listingSchema = new Schema(
       default: ["WiFi", "Kitchen", "Free parking"],
     },
     coordinates: {
-      lat: { type: Number, default: 20.5937 },
-      lng: { type: Number, default: 78.9629 },
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
     },
+    formattedAddress: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    locationVerified: {
+      type: Boolean,
+      default: false,
+    },
+    status: {
+      type: String,
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
+      index: true,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    isReported: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    reports: [
+      {
+        reporter: {
+          type: Schema.Types.ObjectId,
+          ref: "User",
+          required: true,
+        },
+        reason: {
+          type: String,
+          required: true,
+          trim: true,
+          maxlength: 120,
+        },
+        details: {
+          type: String,
+          trim: true,
+          maxlength: 500,
+          default: "",
+        },
+        status: {
+          type: String,
+          enum: ["open", "dismissed", "resolved"],
+          default: "open",
+        },
+        createdAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
     reviews: [
       {
         type: Schema.Types.ObjectId,

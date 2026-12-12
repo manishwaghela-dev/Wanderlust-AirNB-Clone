@@ -45,14 +45,43 @@ async function main() {
   await mongoose.connect(MONGO_URL);
   console.log("Connected to DB Successfully");
 
+  let adminUser = await User.findOne({ username: process.env.ADMIN_USERNAME || "admin" });
+  if (!adminUser) {
+    adminUser = new User({
+      username: process.env.ADMIN_USERNAME || "admin",
+      email: "admin@wanderlust.dev",
+      fullName: "WanderLust Platform Admin",
+      role: "admin",
+      isActive: true,
+    });
+    await User.register(adminUser, process.env.ADMIN_PASSWORD || "Admin@WanderLust2026");
+  }
+
   let demoHost = await User.findOne({ username: "wanderlust_host" });
   if (!demoHost) {
     demoHost = new User({
       username: "wanderlust_host",
       email: "host@wanderlust.dev",
       fullName: "WanderLust Official Host",
+      role: "host",
+      isActive: true,
     });
     await User.register(demoHost, process.env.DEMO_HOST_PASSWORD || "WanderLust@2026");
+  } else if (demoHost.role !== "host") {
+    demoHost.role = "host";
+    await demoHost.save();
+  }
+
+  let demoGuest = await User.findOne({ username: "wanderlust_guest" });
+  if (!demoGuest) {
+    demoGuest = new User({
+      username: "wanderlust_guest",
+      email: "guest@wanderlust.dev",
+      fullName: "WanderLust Demo Guest",
+      role: "guest",
+      isActive: true,
+    });
+    await User.register(demoGuest, process.env.DEMO_GUEST_PASSWORD || "Guest@2026");
   }
 
   await Booking.deleteMany({});
@@ -61,13 +90,17 @@ async function main() {
 
   const enrichedListings = initdata.data.map((item) => {
     const category = inferCategory(item.title, item.description);
+    const coords = lookupOfflineCoordinates(item.location, item.country);
     return {
       ...item,
       owner: demoHost._id,
       category,
       maxGuests: category === "Luxury" ? 8 : category === "City" ? 3 : 4,
       amenities: inferAmenities(category),
-      coordinates: lookupOfflineCoordinates(item.location, item.country),
+      coordinates: coords ? { lat: coords.lat, lng: coords.lng } : { lat: null, lng: null },
+      formattedAddress: coords ? coords.formattedAddress : `${item.location}, ${item.country}`,
+      locationVerified: Boolean(coords),
+      status: "approved",
     };
   });
 
